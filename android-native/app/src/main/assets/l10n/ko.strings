@@ -1747,7 +1747,7 @@
 "lead.delete" = "삭제…";
 "lead.delete.title" = "%@ 항목을 삭제할까요?";
 "lead.delete.alma" = "이 채팅을 최근 삭제된 항목으로 옮겨요. 30일 안에 복원할 수 있어요.";
-"lead.delete.agent" = "에이전트가 종료되고, 아카이브와 지난 세션을 포함해 Alma에서 이 채팅이 사라져요.";
+"lead.delete.agent" = "에이전트가 종료되고, 아카이브와 지난 세션을 포함해 omalchemy에서 이 채팅이 사라져요.";
 "lead.failed" = "lead를 변경하지 못했어요";
 "lead.unsupported" = "이 컴퓨터의 omalchemy에는 아직 Lead가 없어요. 업데이트한 뒤 다시 시도해 주세요.";
 "lead.goal" = "Goal";

@@ -1747,7 +1747,7 @@
 "lead.delete" = "删除…";
 "lead.delete.title" = "删除「%@」？";
 "lead.delete.alma" = "此对话将移到“最近删除”，30 天内可以恢复。";
-"lead.delete.agent" = "智能体会退出，这个对话会从 Alma 里移除，归档和历史会话里也不再保留。";
+"lead.delete.agent" = "智能体会退出，这个对话会从 omalchemy 里移除，归档和历史会话里也不再保留。";
 "lead.failed" = "没能修改 Lead";
 "lead.unsupported" = "这台电脑上的 omalchemy 还没有 Lead。更新 omalchemy 后再试。";
 "lead.goal" = "目标";
