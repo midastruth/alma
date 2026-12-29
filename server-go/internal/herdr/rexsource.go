@@ -276,7 +276,9 @@ func (s *rexSource) factsOf(block string, fresh bool, timeout time.Duration) (*r
 	// A record a program left behind is not the shell's it was started from.
 	if !bareShell(f.fg) {
 		if list := objsIn(val(res[4], "records")); len(list) > 0 {
-			r := list[0].Clone()
+			// The program's own record has no id; a worker's names it.
+			own := max(0, slices.IndexFunc(list, func(r *jsonx.Object) bool { return strVal(r, "id") == "" }))
+			r := list[own].Clone()
 			if app := strVal(r, "effective_app"); app != "" {
 				r.Set("app", app)
 			}
@@ -647,6 +649,10 @@ func (s *rexSource) call(method string, p *jsonx.Object, timeout time.Duration) 
 		if err != nil {
 			return nil, err
 		}
+		// Its place is among the windows there are now.
+		if _, err := s.views(timeout); err != nil {
+			return nil, err
+		}
 		s.mu.Lock()
 		list := slices.Clone(s.windows[in])
 		s.mu.Unlock()
@@ -681,6 +687,9 @@ func (s *rexSource) call(method string, p *jsonx.Object, timeout time.Duration) 
 		return ok(s.client.Call("session.set_label", obj("session_id", session, "label", paramStr(p, "label")), timeout))
 
 	case "workspace.move":
+		if _, err := s.views(timeout); err != nil {
+			return nil, err
+		}
 		s.mu.Lock()
 		list := slices.Clone(s.order)
 		s.mu.Unlock()
@@ -852,6 +861,7 @@ func (s *rexSource) sendKeys(block string, keys any, timeout time.Duration) erro
 
 var (
 	rexForward = regexp.MustCompile(`\x1b\[(\d*)C`)
+	rexColor   = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
 	// rexOther is every escape but a color: links, and cursor moves.
 	rexOther = regexp.MustCompile("\x1b\\][^\x07\x1b]*(?:\x07|\x1b\\\\)|\x1b\\[[0-9;:?]*[ -/]*[@-ln-~]")
 )
@@ -879,11 +889,9 @@ func (s *rexSource) read(p *jsonx.Object, block string, timeout time.Duration) (
 			want = 24
 		}
 	}
-	format := "text"
-	if val(p, "format") == "ansi" {
-		format = "vt"
-	}
-	content, err := s.tail(block, format, want, timeout)
+	// Always vt: Rex's plain text leaves out the blank rows below, and the
+	// screen's last rows would be taken from the scrollback above it.
+	content, err := s.tail(block, want, timeout)
 	if err != nil {
 		return nil, err
 	}
@@ -891,15 +899,20 @@ func (s *rexSource) read(p *jsonx.Object, block string, timeout time.Duration) (
 	if len(rows) > want {
 		rows = rows[len(rows)-want:]
 	}
+	if val(p, "format") != "ansi" {
+		for i, r := range rows {
+			rows[i] = strings.TrimRight(rexColor.ReplaceAllString(r, ""), " ")
+		}
+	}
 	text := strings.TrimRight(strings.Join(rows, "\n"), "\n")
 	return obj("read", obj("pane_id", RexPrefix+block, "text", text)), nil
 }
 
 // tail is the end of a block's output, want rows of it: `format` gives all
 // the scrollback, or its start and where the rest is kept.
-func (s *rexSource) tail(block, format string, want int, timeout time.Duration) (string, error) {
+func (s *rexSource) tail(block string, want int, timeout time.Duration) (string, error) {
 	budget := min(rexTailMax, max(rexTailMin, want*rexTailRow))
-	head, err := s.blockCall(block, "format", obj("format", format, "max_bytes", float64(budget)), timeout)
+	head, err := s.blockCall(block, "format", obj("format", "vt", "max_bytes", float64(budget)), timeout)
 	if err != nil {
 		return "", err
 	}

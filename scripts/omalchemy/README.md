@@ -9,7 +9,7 @@ rather than in it, so that upstream keeps merging.
 | App icons | `icons.py` draws them from `icon.svg` over upstream's files |
 | Name, desktop and Web UI | `desktop-native/internal/i18n/brand.go`, set in `main.go` and `main_js.go`; `cmd/almapack/brand.go` for the packages |
 | Name, iOS and Android | `name.py` rewrites the translations, labels and plists |
-| Rex beside Herdr | `server-go/internal/herdr/rexclient.go`, `rexsource.go`, `rexbackend.go`; one-line hooks in `runtime.go`, `callroute.go`, `migrate.go`, `runtime_sleep.go`. `ALMA_REX=0` turns it off, `ALMA_REX_SOCKET` names another server. Not on Windows |
+| Rex beside Herdr | `server-go/internal/herdr/rexclient.go`, `rexsource.go`, `rexbackend.go`; one-line hooks in `runtime.go`, `callroute.go`, `migrate.go`, `runtime_sleep.go`. `ALMA_REX=0` turns it off, `ALMA_REX_SOCKET` names another server. Not on Windows. `rex_live_test.go` drives a real Rex: run it after Rex updates |
 | Updates | A package has no update feed unless `ALMA_UPDATE_URL` names one: upstream's would install Alma over it |
 
 Ids, paths, the `alma` command, the bundle and the data folder keep
