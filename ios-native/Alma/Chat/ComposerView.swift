@@ -19,6 +19,8 @@ struct ComposerView: View {
     var placeholder: String? = nil
     /// The More menu's rows from the chat (rename, lead mode, hand off).
     var more: (() -> [AttachMenuItem])? = nil
+    /// What the chat does before a tool runs, where it can be picked.
+    var permission: (mode: ToolMode, items: () -> [AttachMenuItem])? = nil
     @AppEnvironment private var app
     @State private var text = ""
     @State private var attachments: [ComposerAttachment] = []
@@ -254,6 +256,10 @@ struct ComposerView: View {
             return items
         }, open: $toolMenuOpen)
         .layoutValue(key: ComposerBarLayout.Leading.self, value: true)
+        if let permission, permission.mode != .ask {
+            ComposerPermissionButton(mode: permission.mode, items: permission.items, open: $toolMenuOpen)
+                .layoutValue(key: ComposerBarLayout.Leading.self, value: true)
+        }
         if let info = currentModel, info.reasoning {
             ComposerEffortButton(levels: ModelPickerView.levels(info), selection: effort, open: $toolMenuOpen) { level in
                 app.reasoningEffort = level

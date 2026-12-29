@@ -542,16 +542,24 @@ func (d *Dispatcher) Decide(in Input) (Decision, bool) {
 	case db != nil && skipsGlobally(db),
 		meta != nil && meta.Val("isSubagent") == true,
 		skipsForChannelSource(in),
-		db != nil && hasTID && skipsForThread(db, tid),
-		db != nil && hasTID && skipsForCronThread(db, tid),
-		db != nil && hasTID && skipsForTrustedWorkspace(db, tid):
+		db != nil && hasTID && skipsThread(db, tid):
 		return quick(true, "approved", "allow_once")
 	}
 	keys := policyKeys(in)
+	// The chat's own permission mode (mode.go), then what it was allowed.
+	if hasTID && d.modeAllows(db, tid, keys) {
+		return quick(true, "approved", "allow_once")
+	}
 	if d.granted(db, hasTID, keys) {
 		return quick(true, "approved", "allow_always")
 	}
 	return Decision{}, false
+}
+
+// skipsThread is whether a thread's tools never ask whatever they are: a
+// channel's, a routine's, a trusted project's.
+func skipsThread(db *sql.DB, tid string) bool {
+	return skipsForThread(db, tid) || skipsForCronThread(db, tid) || skipsForTrustedWorkspace(db, tid)
 }
 
 // granted is hasGrant: a grant in memory, else one a thread kept in the
@@ -834,6 +842,14 @@ func (d *Dispatcher) Respond(requestID string, response any) bool {
 	d.persistGrants(grantThread, grantKeys)
 	for _, id := range siblings {
 		d.finalize(id, Decision{Approved: true, Reason: "approved", Action: "allow_always"})
+	}
+	// "Allow in This Chat" is the chat's auto mode for that kind of tool
+	// (mode.go): the other windows and the phones show it.
+	for _, k := range grantKeys {
+		if grantThread != "" && keyMode(k) == ModeAuto {
+			d.emitMode(grantThread, ModeAuto)
+			break
+		}
 	}
 	return ok
 }

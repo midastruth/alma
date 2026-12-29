@@ -28,6 +28,12 @@ type sbState struct {
 	inited    bool
 
 	toolGrants map[string]bool // chat_grants.go: chats with "Allow in This Chat" standing
+	// chat_grants.go: the chats' permission modes where one does not ask
+	// (nil: this server knows none), which chats' tools ask at all as far as
+	// asked, and a count of the changes made here.
+	toolModes   map[string]string
+	toolAsks    map[string]bool
+	toolModeGen int
 
 	// The thread lists' sliding selections (mg_glide.go), one a mode: the
 	// modes cross-fade, built together. glideIn is the one whose list is

@@ -54,7 +54,15 @@ Before a **Bash** command runs:
 
 The prompt offers **Allow**, **Always Allow**, **Deny**, and **Deny With Reason**.
 
-In **Settings** → **General**:
+Each chat has its own **permission mode**, under **More** (⋯) in the composer, on the computer and on your phone:
+
+- **Ask every time**: tools ask before they run. This is how a chat starts.
+- **Auto mode**: only dangerous commands ask.
+- **Full access**: nothing asks in this chat.
+
+A chat in one of the last two shows the mode next to **More**; click it to switch back.
+
+For every chat at once, in **Settings** → **General**:
 
 - **Auto-approve all tool requests** runs everything without asking.
 - **Ask only for high-risk commands** skips the prompt when the Tool Model rates a command low or medium risk.

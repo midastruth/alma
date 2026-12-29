@@ -1,0 +1,258 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"image/png"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/yetone/alma/desktop-native/internal/api"
+)
+
+// permServer is a server that keeps chats' permission modes.
+type permServer struct {
+	mu    sync.Mutex
+	modes map[string]string
+	asks  bool
+	old   bool // answers as one from before the modes
+	fail  bool
+	log   []string
+}
+
+func (s *permServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	switch {
+	case r.URL.Path == "/api/handoff/tool-approvals/grants" && r.Method == "PUT":
+		var in struct{ ThreadID, Mode string }
+		json.NewDecoder(r.Body).Decode(&in)
+		s.log = append(s.log, "mode "+in.ThreadID+" "+in.Mode)
+		if s.fail {
+			w.WriteHeader(500)
+			w.Write([]byte(`{"error":"no"}`))
+			return
+		}
+		if in.Mode == "ask" {
+			delete(s.modes, in.ThreadID)
+		} else {
+			s.modes[in.ThreadID] = in.Mode
+		}
+		w.Write([]byte(`{"ok":true}`))
+	case r.URL.Path == "/api/handoff/tool-approvals/grants":
+		ids := []string{}
+		for id := range s.modes {
+			ids = append(ids, id)
+		}
+		out := map[string]any{"threadIds": ids}
+		if !s.old {
+			out["modes"], out["asks"] = s.modes, s.asks
+		}
+		json.NewEncoder(w).Encode(out)
+	case r.URL.Path == "/api/threads" && r.Method == "POST":
+		s.log = append(s.log, "create")
+		json.NewEncoder(w).Encode(map[string]any{"id": "t-new", "title": "New Chat"})
+	case strings.HasPrefix(r.URL.Path, "/api/threads/"):
+		json.NewEncoder(w).Encode(map[string]any{"id": "t-new", "title": "New Chat"})
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func (s *permServer) said() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.log)
+}
+
+func permSeed(t *testing.T, s *permServer) (*App, *ui.Tester, func(ok func() bool) bool) {
+	t.Helper()
+	t.Setenv("ALMA_NATIVE_PREFS", filepath.Join(t.TempDir(), "prefs.json"))
+	t.Setenv("ALMA_DATA_DIR", t.TempDir())
+	t.Cleanup(cmpPrefsW.wg.Wait)
+	if s.modes == nil {
+		s.modes = map[string]string{}
+	}
+	srv := httptest.NewServer(s)
+	t.Cleanup(srv.Close)
+	a, ts := liveApp()
+	a.cmpInit()
+	a.client = api.NewClient(srv.URL)
+	a.cmp.models = []api.CmpModel{{ProviderID: "c", ProviderName: "Mine", ProviderType: "custom", ID: "m", Name: "Model",
+		Capabilities: api.CmpCaps{FunctionCalling: true}}}
+	ts.data.Model = "c:m"
+	tt := ui.NewTester(a.View, 1280, 820)
+	until := func(ok func() bool) bool {
+		for range 150 {
+			tt.Advance(30 * time.Millisecond)
+			tt.Frame()
+			if ok() {
+				for range 12 { // what opened has settled
+					tt.Advance(30 * time.Millisecond)
+					tt.Frame()
+				}
+				return true
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		return false
+	}
+	until(func() bool { return a.sb.toolAsks != nil })
+	return a, tt, until
+}
+
+func permShot(t *testing.T, tt *ui.Tester, name string) {
+	dir := os.Getenv("ALMA_SHOTS")
+	if dir == "" {
+		return
+	}
+	for _, dark := range []bool{false, true} {
+		tt.SetDark(dark)
+		for range 20 {
+			tt.Advance(50 * time.Millisecond)
+			tt.Frame()
+		}
+		var b bytes.Buffer
+		png.Encode(&b, tt.Image())
+		os.WriteFile(filepath.Join(dir, name+map[bool]string{false: "-light", true: "-dark"}[dark]+".png"), b.Bytes(), 0o644)
+	}
+	tt.SetDark(false)
+	tt.Frame()
+}
+
+// permHas is a label that shows, not one of the message box's.
+func permHas(tt *ui.Tester, label string) bool { _, ok := tt.Find(label); return ok }
+
+func permClick(t *testing.T, tt *ui.Tester, label string) {
+	t.Helper()
+	if err := tt.Click(label); err != nil {
+		t.Fatalf("%v; texts %q", err, tt.Texts())
+	}
+}
+
+// A chat's permission mode is picked from More (X: @LockUrLep): the chat
+// then shows its shield, the server is told, and the shield's own menu
+// takes it back.
+func TestComposerPermissionMode(t *testing.T) {
+	s := &permServer{asks: true}
+	a, tt, until := permSeed(t, s)
+	if permHas(tt, "Auto mode") {
+		t.Fatal("a chat that asks shows a mode")
+	}
+	permClick(t, tt, "More options")
+	if !until(func() bool { return permHas(tt, "Permission mode") }) {
+		t.Fatalf("no row in More: %q", tt.Texts())
+	}
+	permShot(t, tt, "perm-more")
+	permClick(t, tt, "Permission mode")
+	if !until(func() bool { return permHas(tt, "Only dangerous commands ask") }) || a.cmp.moreP.open {
+		t.Fatalf("the card did not open in place of More: %q", tt.Texts())
+	}
+	permShot(t, tt, "perm-card")
+	permClick(t, tt, "Full access")
+	if !until(func() bool { return slices.Contains(s.said(), "mode t1 bypass") }) {
+		t.Fatalf("the server heard %q", s.said())
+	}
+	const tip = "Full access (skip prompts) · Click to switch"
+	if !permHas(tt, tip) || permHas(tt, "Only dangerous commands ask") {
+		t.Fatalf("no shield, or the card stayed: %q", tt.Texts())
+	}
+	permShot(t, tt, "perm-chip")
+
+	// Set on a phone, or by a card's "Allow in This Chat".
+	a.cgMode("t1", "auto")
+	if !until(func() bool { return permHas(tt, "Auto mode · Click to switch") }) {
+		t.Fatalf("the shield did not follow: %q", tt.Texts())
+	}
+	permClick(t, tt, "Auto mode · Click to switch")
+	if !until(func() bool { return permHas(tt, "Ask every time") }) {
+		t.Fatalf("the shield did not open its menu: %q", tt.Texts())
+	}
+	permShot(t, tt, "perm-chip-card")
+	permClick(t, tt, "Ask every time")
+	if !until(func() bool {
+		return slices.Contains(s.said(), "mode t1 ask") && !permHas(tt, "Auto mode · Click to switch")
+	}) {
+		t.Fatalf("asking again: server %q, %q", s.said(), tt.Texts())
+	}
+
+	// A server that did not take it leaves the chat as it was.
+	s.mu.Lock()
+	s.fail = true
+	s.mu.Unlock()
+	a.cgSetMode("t1", "bypass")
+	if !until(func() bool { return len(s.said()) == 3 && a.cgModeOf("t1") == "ask" }) {
+		t.Fatalf("a refused mode stands: %q", a.cgModeOf("t1"))
+	}
+}
+
+// Where nothing would ask, or the server knows no modes, none is offered.
+func TestComposerPermissionModeNotOffered(t *testing.T) {
+	for name, s := range map[string]*permServer{
+		"nothing asks":  {modes: map[string]string{"t1": "bypass"}},
+		"an old server": {old: true, asks: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, tt, until := permSeed(t, s)
+			permClick(t, tt, "More options")
+			until(func() bool { return a.cmp.moreP.open && permHas(tt, "Incognito Mode") })
+			if permHas(tt, "Permission mode") || permHas(tt, "Full access (skip prompts) · Click to switch") {
+				t.Fatalf("offered: %q", tt.Texts())
+			}
+		})
+	}
+	t.Run("hidden", func(t *testing.T) {
+		s := &permServer{asks: true, modes: map[string]string{"t1": "auto"}}
+		a, tt, until := permSeed(t, s)
+		a.settingsTree = map[string]any{"general": map[string]any{"hiddenFeatures": []any{featPermission}}}
+		permClick(t, tt, "More options")
+		until(func() bool { return a.cmp.moreP.open && permHas(tt, "Incognito Mode") })
+		if permHas(tt, "Permission mode") {
+			t.Fatal("a hidden feature has its row")
+		}
+		if !permHas(tt, "Auto mode · Click to switch") {
+			t.Fatal("a chat that does not ask must say so all the same")
+		}
+	})
+}
+
+// Picked before the chat exists, it is set as the chat is made, before the
+// first message, and the next new chat asks again.
+func TestComposerPermissionModeNewChat(t *testing.T) {
+	s := &permServer{asks: true}
+	a, tt, until := permSeed(t, s)
+	a.draftModel = "c:m"
+	a.newChat()
+	until(func() bool { return a.current == "" })
+	permClick(t, tt, "More options")
+	if !until(func() bool { return permHas(tt, "Permission mode") }) {
+		t.Fatalf("no row in a new chat: %q", tt.Texts())
+	}
+	permClick(t, tt, "Permission mode")
+	until(func() bool { return permHas(tt, "Only dangerous commands ask") })
+	permClick(t, tt, "Auto mode")
+	if !until(func() bool { return permHas(tt, "Auto mode · Click to switch") }) || len(s.said()) != 0 {
+		t.Fatalf("pending: server %q, %q", s.said(), tt.Texts())
+	}
+	permShot(t, tt, "perm-new-chat")
+	a.cmpCreateAndSend("hello", nil)
+	if !until(func() bool { return a.current == "t-new" }) {
+		t.Fatal("no chat made")
+	}
+	if got := s.said(); !slices.Equal(got, []string{"create", "mode t-new auto"}) {
+		t.Fatalf("the server heard %q", got)
+	}
+	if a.cgModeOf("t-new") != "auto" || a.cmpPermMode("") != "ask" {
+		t.Fatalf("the chat is %q, the next new one %q", a.cgModeOf("t-new"), a.cmpPermMode(""))
+	}
+}

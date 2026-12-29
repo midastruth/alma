@@ -148,6 +148,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                // First, seen as Settings opens (X: @KoKoQwQ46).
+                if app.pairing != nil {
+                    Section {
+                        NavigationLink("Quota left") { QuotaPage() }
+                            .accessibilityIdentifier("settings.quota")
+                        NavigationLink("Usage") { UsagePage() }
+                            .accessibilityIdentifier("settings.usage")
+                    }
+                }
                 Section {
                     ForEach(app.pairings) { p in
                         Button {
@@ -302,10 +311,6 @@ struct SettingsView: View {
                                     : String(localized: "\(app.bots.bots.count) bots · \(app.bots.rooms.count) rooms"))
                             }
                         }
-                        NavigationLink("Quota left") { QuotaPage() }
-                            .accessibilityIdentifier("settings.quota")
-                        NavigationLink("Usage") { UsagePage() }
-                            .accessibilityIdentifier("settings.usage")
                         NavigationLink {
                             SharedPagesSettings()
                         } label: {
