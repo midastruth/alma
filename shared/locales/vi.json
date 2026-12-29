@@ -1520,6 +1520,7 @@
             "openLogFolder": "Mở thư mục nhật ký",
             "permissionRequest": {
                 "autoApprove": "Tự động phê duyệt mọi yêu cầu công cụ",
+                "defaultMode": "Chế độ quyền mặc định",
                 "highRiskOnly": "Chỉ hỏi với lệnh có rủi ro cao"
             },
             "analytics": {

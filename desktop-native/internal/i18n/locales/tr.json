@@ -1504,6 +1504,7 @@
       "openLogFolder": "Kayıt Klasörünü aç",
       "permissionRequest": {
         "autoApprove": "Tüm araç isteklerini otomatik onayla",
+        "defaultMode": "Varsayılan izin modu",
         "highRiskOnly": "Sadece yüksek riskli komutlar için sor"
       },
       "analytics": {

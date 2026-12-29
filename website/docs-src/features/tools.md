@@ -56,7 +56,7 @@ The prompt offers **Allow**, **Always Allow**, **Deny**, and **Deny With Reason*
 
 Each chat has its own **permission mode**, under **More** (⋯) in the composer, on the computer and on your phone:
 
-- **Ask every time**: tools ask before they run. This is how a chat starts.
+- **Ask every time**: tools ask before they run. Chats do this unless you change the default.
 - **Auto mode**: only dangerous commands ask.
 - **Full access**: nothing asks in this chat.
 
@@ -64,6 +64,7 @@ A chat in one of the last two shows the mode next to **More**; click it to switc
 
 For every chat at once, in **Settings** → **General**:
 
+- **Default permission mode** applies to every chat you haven't picked a mode for; it's in the phone's settings too. A chat with its own mode keeps it.
 - **Auto-approve all tool requests** runs everything without asking.
 - **Ask only for high-risk commands** skips the prompt when the Tool Model rates a command low or medium risk.
 

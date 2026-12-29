@@ -42,6 +42,17 @@ final class ToolModeUITests: XCTestCase {
         shot("tm-auto")
     }
 
+    func testTheDefaultIsInSettings() throws {
+        let app = launch(["ALMA_DEV_SCREEN": "settings", "ALMA_DEV_TOOL_MODE": "auto"], zh: true)
+        let row = app.descendants(matching: .any).matching(identifier: "settings.defaultPermissionMode").firstMatch
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(row.exists, "no default permission mode")
+        shot("tm-default")
+        row.tap()
+        XCTAssertTrue(app.buttons["完全授权"].firstMatch.waitForExistence(timeout: 5))
+        shot("tm-default-menu")
+    }
+
     func testQuotaAndUsageOpenWithSettings() throws {
         let app = launch(["ALMA_DEV_SCREEN": "settings"], zh: true)
         for id in ["settings.quota", "settings.usage"] {

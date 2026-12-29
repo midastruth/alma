@@ -323,6 +323,7 @@ struct SettingsView: View {
                         }
                         .accessibilityIdentifier("settings.sharedPages")
                         BackgroundModelRow(kind: .tool)
+                        DefaultToolModeRow()
                     }
                     Section {
                         ChatSortPicker(layout: .projects, title: String(localized: "Projects"))
@@ -546,6 +547,7 @@ struct SettingsView: View {
             await update
             _ = await sleep
         }
+        .modifier(ToolModeRefresh(id: app.api == nil ? nil : ToolModes.newChat))
         // Restarts when a device is added, forgotten or switched to.
         .task(id: app.pairings.map(\.id) + [app.pairing?.id ?? ""]) { await watchPresence() }
         // No `.preferredColorScheme` here: the window's override (Appearance)

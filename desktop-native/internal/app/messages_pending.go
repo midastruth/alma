@@ -109,6 +109,8 @@ func (a *App) msgPending() *msgPendState {
 					a.w6ApprovalResolved(s, f) // w6_approvals.go
 					if f.Type == "mode" && f.ThreadID != "" {
 						a.cgMode(f.ThreadID, f.Mode) // chat_grants.go: set here, on a phone, by "Allow in This Chat"
+					} else if f.Type == "mode" {
+						a.cgDefault(cl, f.Mode) // the default changed in Settings
 					}
 					if f.Type == "show" {
 						var r api.ApprovalRequest

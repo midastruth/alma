@@ -1522,6 +1522,7 @@
             "openLogFolder": "打开日志文件夹",
             "permissionRequest": {
                 "autoApprove": "自动批准所有工具请求",
+                "defaultMode": "默认权限模式",
                 "highRiskOnly": "只在高危命令时询问"
             },
             "analytics": {

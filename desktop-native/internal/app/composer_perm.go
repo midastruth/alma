@@ -1,6 +1,8 @@
 package app
 
 import (
+	"slices"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/yetone/alma/desktop-native/internal/herdr"
@@ -30,11 +32,8 @@ func cmpPermDetail(mode string) string {
 
 // cmpPermMode is the mode of key's chat; "" is the next new chat's.
 func (a *App) cmpPermMode(key string) string {
-	if key == "" {
-		if a.cmp.permPending != "" {
-			return a.cmp.permPending
-		}
-		return herdr.PermissionModeAsk
+	if key == "" && a.cmp.permPending != "" {
+		return a.cmp.permPending
 	}
 	return a.cgModeOf(key)
 }
@@ -136,7 +135,7 @@ func (a *App) cmpPermAction(c *ui.Context, p *theme.Palette, key string, showLab
 				return
 			}
 			a.cmp.permPending = next
-			if next == herdr.PermissionModeAsk {
+			if next == a.cgModeOf("") {
 				a.cmp.permPending = ""
 			}
 		})
@@ -174,4 +173,34 @@ func cmpPermBody(c *ui.Context, p *theme.Palette, current string, onPick func(mo
 			}
 		}
 	})
+}
+
+const cmpPermDefaultPath = "security.defaultToolMode"
+
+// cmpPermDefaultRow is the mode of every chat nobody chose one for (X:
+// @LockUrLep: "must I choose in each chat?").
+func (a *App) cmpPermDefaultRow(c *ui.Context, p *theme.Palette) {
+	if a.sb.toolDefault == "" {
+		return // this server has no such setting
+	}
+	s := &a.sw
+	mode := s.str(cmpPermDefaultPath)
+	if !slices.Contains(cmpPermModes, mode) {
+		mode = herdr.PermissionModeAsk
+	}
+	desc := cmpPermDetail(mode)
+	if mode == herdr.PermissionModeBypass { // its words are of one chat
+		desc = i18n.T("settings.generalShort.autoApprove", "Tools run without asking")
+	}
+	var opts []selOpt
+	for _, m := range cmpPermModes {
+		opts = append(opts, selOpt{m, hdsPermShortLabel(m)})
+	}
+	a2Mark(c, p, "settings-general-default-permission-mode", sRowOf(c.Key("default-permission-mode"), p, sRowSpec{
+		title: i18n.T("settings.general.permissionRequest.defaultMode", "Default permission mode"), desc: desc, reset: s.resetFor(cmpPermDefaultPath),
+		control: func() {
+			if v, ok := s.rowSelect(c, p, "default-permission-mode", mode, opts); ok {
+				s.set(cmpPermDefaultPath, v)
+			}
+		}}))
 }

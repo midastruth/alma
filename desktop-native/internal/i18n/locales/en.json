@@ -1524,6 +1524,7 @@
             "openLogFolder": "Open log folder",
             "permissionRequest": {
                 "autoApprove": "Auto-approve all tool requests",
+                "defaultMode": "Default permission mode",
                 "highRiskOnly": "Ask only for high-risk commands"
             },
             "analytics": {

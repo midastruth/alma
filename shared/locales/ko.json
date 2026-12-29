@@ -1524,6 +1524,7 @@
             "openLogFolder": "로그 폴더 열기",
             "permissionRequest": {
                 "autoApprove": "모든 툴 요청 자동 승인",
+                "defaultMode": "기본 권한 모드",
                 "highRiskOnly": "위험도가 높은 명령만 확인"
             },
             "analytics": {

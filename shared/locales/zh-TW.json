@@ -1515,6 +1515,7 @@
             "openLogFolder": "開啟日誌資料夾",
             "permissionRequest": {
                 "autoApprove": "自動批准所有工具請求",
+                "defaultMode": "預設權限模式",
                 "highRiskOnly": "只在高危指令時詢問"
             },
             "analytics": {

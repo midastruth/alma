@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"time"
 
@@ -43,7 +44,7 @@ func (a *App) cgLoad(cl *api.Client, key string) {
 			for _, id := range g.ThreadIDs {
 				a.sb.toolGrants[id] = true
 			}
-			a.sb.toolModes = g.Modes
+			a.sb.toolModes, a.sb.toolDefault = g.Modes, g.DefaultMode
 			if a.sb.toolAsks == nil {
 				a.sb.toolAsks = map[string]bool{}
 			}
@@ -66,16 +67,21 @@ func (a *App) cgMode(id, mode string) {
 		s.toolModes[id], s.toolGrants[id] = mode, true
 		return
 	}
-	delete(s.toolModes, id)
+	s.toolModes[id] = herdr.PermissionModeAsk // over the default, too
 	delete(s.toolGrants, id)
 }
 
-// cgModeOf is a chat's permission mode.
+// cgDefault notes a changed security.defaultToolMode, and asks what became
+// of the chats.
+func (a *App) cgDefault(cl *api.Client, mode string) {
+	a.sb.toolModeGen++
+	a.sb.toolDefault = mode
+	a.cgLoad(cl, a.current)
+}
+
+// cgModeOf is a chat's permission mode: its own, or the default.
 func (a *App) cgModeOf(id string) string {
-	if m := a.sb.toolModes[id]; m != "" {
-		return m
-	}
-	return herdr.PermissionModeAsk
+	return cmp.Or(a.sb.toolModes[id], a.sb.toolDefault, herdr.PermissionModeAsk)
 }
 
 // cgSetMode sets it: here at once, and back when the server did not take it.

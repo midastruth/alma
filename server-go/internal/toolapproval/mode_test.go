@@ -3,6 +3,8 @@ package toolapproval
 import (
 	"context"
 	"database/sql"
+	"maps"
+	"slices"
 	"testing"
 )
 
@@ -69,8 +71,8 @@ func TestSetMode(t *testing.T) {
 	set("t1", ModeAsk)
 	want("back to asking", d, "t1", false, false)
 	want("asking after a restart", &Dispatcher{DB: d.DB}, "t1", false, false)
-	if got := d.Modes(); len(got) != 0 {
-		t.Fatalf("modes %v", got)
+	if got := d.Modes(); len(got) != 1 || got["t1"] != ModeAsk || len(d.GrantedThreads()) != 0 {
+		t.Fatalf("modes %v, granted %v", got, d.GrantedThreads())
 	}
 	if d.SetMode("t1", "yolo") == nil || d.SetMode("", ModeAuto) == nil {
 		t.Fatal("a wrong mode or no chat was taken")
@@ -171,4 +173,110 @@ func TestAsks(t *testing.T) {
 	if d.Asks("") || d.Asks("t1") {
 		t.Fatal("a headless server that approves by itself asks")
 	}
+}
+
+// The default permission mode (X: @LockUrLep) is that of every chat nobody
+// chose one for, a chat with one tool allowed for good included; a chat's own
+// choice, "ask" too, holds under any default.
+func TestDefaultMode(t *testing.T) {
+	ask_(t)
+	db := testDB(t)
+	if _, err := db.Exec(`CREATE TABLE tool_approval_grants (policy_key TEXT PRIMARY KEY, thread_id TEXT NOT NULL, granted_at TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	setDefault := func(mode string) {
+		t.Helper()
+		if _, err := db.Exec(`INSERT OR REPLACE INTO app_settings (id, settings_data) VALUES ('default', ?)`, `{"security":{"defaultToolMode":"`+mode+`"}}`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := func() *sql.DB { return db }
+	d := &Dispatcher{DB: open, ShownThread: func(id string) string {
+		if id == "lane" {
+			return "asks"
+		}
+		return id
+	}}
+	for id, mode := range map[string]string{"asks": ModeAsk, "auto": ModeAuto, "full": ModeBypass} {
+		if err := d.SetMode(id, mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.persistGrants("once", []string{"ptc:thread:once:all"})
+	// What runs unasked in each chat: a plain command, one that can destroy work.
+	free := func(d *Dispatcher, thread, cmd string) bool {
+		_, ok := d.Decide(InputFrom(obj(t, modeIn("bash", thread, `{"command":"`+cmd+`"}`))))
+		return ok
+	}
+	check := func(when string, want map[string][2]bool, modes map[string]string) {
+		t.Helper()
+		for _, d := range []*Dispatcher{d, {DB: open, ShownThread: d.ShownThread}} { // and after a restart
+			for id, w := range want {
+				if got := [2]bool{free(d, id, "npm test"), free(d, id, "rm -rf build")}; got != w {
+					t.Errorf("%s: %s runs %v, want %v", when, id, got, w)
+				}
+			}
+			if got := d.Modes(); !maps.Equal(got, modes) {
+				t.Errorf("%s: modes %v, want %v", when, got, modes)
+			}
+		}
+	}
+	own := map[string][2]bool{"asks": {}, "lane": {}, "auto": {true, false}, "full": {true, true}}
+	with := func(plain [2]bool) map[string][2]bool {
+		out := maps.Clone(own)
+		out["new"], out["once"] = plain, plain
+		return out
+	}
+	modes := map[string]string{"asks": ModeAsk, "auto": ModeAuto, "full": ModeBypass, "once": ModeAuto}
+	check("ask", with([2]bool{}), modes)
+	setDefault("auto")
+	check("auto", with([2]bool{true, false}), modes)
+	setDefault("bypass")
+	modes["once"] = ModeBypass
+	check("bypass", with([2]bool{true, true}), modes)
+	if d.DefaultMode() != ModeBypass {
+		t.Fatal("DefaultMode")
+	}
+	setDefault("yolo")
+	modes["once"] = ModeAuto
+	check("a value it does not know", with([2]bool{}), modes)
+	if got := d.GrantedThreads(); !slices.Equal(got, []string{"auto", "full", "once"}) {
+		t.Fatalf("granted %v", got)
+	}
+}
+
+// Changing the default answers the waiting cards it would not have raised,
+// except in a chat with a choice of its own, and tells the clients.
+func TestDefaultModeAnswersWaiting(t *testing.T) {
+	ask_(t)
+	db := testDB(t)
+	if _, err := db.Exec(`CREATE TABLE tool_approval_grants (policy_key TEXT PRIMARY KEY, thread_id TEXT NOT NULL, granted_at TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	d := &Dispatcher{DB: func() *sql.DB { return db }}
+	rec, _ := listen(d)
+	next := func(in string) (chan Decision, string) {
+		ch := ask(t, d, context.Background(), in)
+		return ch, shown(t, rec)
+	}
+	if err := d.SetMode("mine", ModeAsk); err != nil {
+		t.Fatal(err)
+	}
+	safe, _ := next(modeIn("bash", "t1", `{"command":"npm test"}`))
+	harsh, harshID := next(modeIn("bash", "t1", `{"command":"rm -rf build"}`))
+	mine, mineID := next(modeIn("bash", "mine", `{"command":"npm test"}`))
+	if _, err := db.Exec(`INSERT OR REPLACE INTO app_settings (id, settings_data) VALUES ('default', '{"security":{"defaultToolMode":"auto"}}')`); err != nil {
+		t.Fatal(err)
+	}
+	d.DefaultModeSet()
+	if got := wait(t, safe); !got.Approved || got.Action != "allow_once" {
+		t.Fatalf("npm test under auto: %+v", got)
+	}
+	if n := len(d.Pending()); n != 2 {
+		t.Fatalf("%d cards wait, want rm -rf and the chat set to ask", n)
+	}
+	d.Respond(harshID, false)
+	d.Respond(mineID, false)
+	wait(t, harsh)
+	wait(t, mine)
 }

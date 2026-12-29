@@ -2038,6 +2038,11 @@ func New(cfg Config) *Server {
 			if s.Approvals != nil && !toolapproval.AutoApproveOn(previous) && toolapproval.AutoApproveOn(current) {
 				s.Approvals.ApproveWaiting()
 			}
+			// The default permission mode counts in every chat without one of
+			// its own (toolapproval's mode.go).
+			if s.Approvals != nil && toolapproval.DefaultModeOf(previous) != toolapproval.DefaultModeOf(current) {
+				s.Approvals.DefaultModeSet()
+			}
 		}
 	}
 	if s.Providers != nil {

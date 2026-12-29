@@ -2750,7 +2750,9 @@ final class AppModel {
             if refreshingApprovals { approvalEventsDuringRefresh.append(e) }
             pendingApprovals.removeAll { $0.requestId == rid }
         case .mode(let id, let mode):
-            if let mode = ToolMode(rawValue: mode) { toolModes.heard(id, mode) }
+            guard let mode = ToolMode(rawValue: mode) else { return }
+            // No chat: the default of them all.
+            if id.isEmpty { toolModes.heardDefault(mode) } else { toolModes.heard(id, mode) }
         }
     }
 

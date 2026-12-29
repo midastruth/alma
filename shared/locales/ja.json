@@ -1619,6 +1619,7 @@
             "openLogFolder": "ログフォルダを開く",
             "permissionRequest": {
                 "autoApprove": "すべてのツールリクエストを自動承認",
+                "defaultMode": "デフォルトの権限モード",
                 "highRiskOnly": "高リスクのコマンドのみ確認"
             },
             "analytics": {

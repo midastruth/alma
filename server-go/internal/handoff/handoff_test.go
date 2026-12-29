@@ -208,12 +208,12 @@ func TestApprovalsGo(t *testing.T) {
 	}
 	routetest.Want(t, r, "POST", approvalPath, `{"requestId":"`+id+`","response":{"action":"allow_always"}}`, 200)
 	<-done
-	if got := jsonx.MarshalString(routetest.Obj(t, r, "GET", grantsPath, "", 200)); got != `{"threadIds":["t 1"],"modes":{"t 1":"auto"},"asks":true}` {
+	if got := jsonx.MarshalString(routetest.Obj(t, r, "GET", grantsPath, "", 200)); got != `{"threadIds":["t 1"],"modes":{"t 1":"auto"},"defaultMode":"ask","asks":true}` {
 		t.Fatalf("grants %s", got)
 	}
 	routetest.Obj(t, r, "DELETE", grantsPath, "", 400)
 	routetest.Obj(t, r, "DELETE", grantsPath+"?threadId=t%201", "", 200)
-	if got := jsonx.MarshalString(routetest.Obj(t, r, "GET", grantsPath, "", 200)); got != `{"threadIds":[],"modes":{},"asks":true}` {
+	if got := jsonx.MarshalString(routetest.Obj(t, r, "GET", grantsPath, "", 200)); got != `{"threadIds":[],"modes":{"t 1":"ask"},"defaultMode":"ask","asks":true}` {
 		t.Fatalf("grants after revoking %s", got)
 	}
 	// The chat's permission mode (X: @LockUrLep).
@@ -221,11 +221,11 @@ func TestApprovalsGo(t *testing.T) {
 		routetest.Obj(t, r, "PUT", grantsPath, bad, 400)
 	}
 	routetest.Obj(t, r, "PUT", grantsPath, `{"threadId":"t2","mode":"bypass"}`, 200)
-	if got := jsonx.MarshalString(routetest.Obj(t, r, "GET", grantsPath, "", 200)); got != `{"threadIds":["t2"],"modes":{"t2":"bypass"},"asks":true}` {
+	if got := jsonx.MarshalString(routetest.Obj(t, r, "GET", grantsPath, "", 200)); got != `{"threadIds":["t2"],"modes":{"t 1":"ask","t2":"bypass"},"defaultMode":"ask","asks":true}` {
 		t.Fatalf("after switching %s", got)
 	}
 	routetest.Obj(t, r, "PUT", grantsPath, `{"threadId":"t2","mode":"ask"}`, 200)
-	if got := jsonx.MarshalString(routetest.Obj(t, r, "GET", grantsPath, "", 200)); got != `{"threadIds":[],"modes":{},"asks":true}` {
+	if got := jsonx.MarshalString(routetest.Obj(t, r, "GET", grantsPath, "", 200)); got != `{"threadIds":[],"modes":{"t 1":"ask","t2":"ask"},"defaultMode":"ask","asks":true}` {
 		t.Fatalf("after switching back %s", got)
 	}
 	if called {

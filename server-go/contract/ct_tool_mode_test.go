@@ -78,3 +78,55 @@ func TestCtToolMode(t *testing.T) {
 	}
 	set(tid2, "ask")
 }
+
+// Settings → General → Default permission mode: chats without a mode of
+// their own follow it at once, a chat set to ask by hand keeps asking.
+func TestCtToolDefaultMode(t *testing.T) {
+	if os.Getenv("ALMA_CT_SERVER") == "node" {
+		t.Skip("the modes are the Go server's")
+	}
+	r := newAPRig(t)
+	const p = "/api/handoff/tool-approvals/grants"
+	setDefault := func(mode string) {
+		t.Helper()
+		at := r.ap.mark()
+		r.c.put("/api/settings", map[string]any{"security": map[string]any{"defaultToolMode": mode}}).Want(200)
+		r.ap.waitFor(at, 10*time.Second, "default "+mode, func(m map[string]any) bool {
+			return isType("mode")(m) && m["threadId"] == "" && m["mode"] == mode
+		})
+		if got := r.c.get(p).Want(200).Obj()["defaultMode"]; got != mode {
+			t.Fatalf("default mode %v, want %s", got, mode)
+		}
+	}
+	defer r.c.put("/api/settings", map[string]any{"security": map[string]any{"defaultToolMode": "ask"}})
+
+	// It waits in a chat as the default changes: answered.
+	at := r.ap.mark()
+	tid, mark := r.turn("ct-default", apBash("call_dm1", apCmd))
+	show := func(callID string) func(map[string]any) bool {
+		return func(m map[string]any) bool {
+			return isType("show")(m) && dig(m, "request", "metadata", "toolCallId") == callID
+		}
+	}
+	r.ap.waitFor(at, 30*time.Second, "show call_dm1", show("call_dm1"))
+	setDefault("bypass")
+	r.completed(mark, tid)
+
+	// A new chat runs without a card, and a chat set to ask is listed so.
+	at = r.ap.mark()
+	tid2, mark2 := r.turn("ct-default-new", apBash("call_dm2", apCmd))
+	r.completed(mark2, tid2)
+	for _, m := range r.ap.since(at) {
+		if isType("show")(m) {
+			t.Fatalf("asked under full access: %v", m)
+		}
+	}
+	if res := r.results("call_dm2"); !strings.Contains(res["call_dm2"], "ct-kill-done") {
+		t.Fatalf("results %v", res)
+	}
+	r.c.put(p, map[string]any{"threadId": tid, "mode": "ask"}).Want(200)
+	if m := dig(r.c.get(p).Want(200).Obj(), "modes", tid); m != "ask" {
+		t.Fatalf("mode %v", m)
+	}
+	setDefault("ask")
+}

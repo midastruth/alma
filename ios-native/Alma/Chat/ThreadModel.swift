@@ -317,8 +317,9 @@ final class ThreadModel {
                     Log.chat.error("lead start failed \(t.id): \(error.localizedDescription)")
                 }
             }
-            if let startMode, startMode != .ask, let api {
-                // Not fatal either: the chat asks, as any new one.
+            // The computer's default needs no row of its own.
+            if let startMode, startMode != app.toolModes.chats[ToolModes.newChat]?.mode ?? .ask, let api {
+                // Not fatal either: the chat is as any new one.
                 do {
                     try await app.toolModes.set(t.id, startMode, api: api)
                 } catch {

@@ -328,7 +328,7 @@ struct ChatView: View {
     /// computer's Alma has no modes.
     private var toolMode: ToolMode? {
         guard app.settings.shows(.permissionMode), !model.isSideDraft, let chat = app.toolModes.chats[toolModeKey], chat.asks else { return nil }
-        return toolModeKey == ToolModes.newChat ? model.startMode ?? .ask : chat.mode
+        return toolModeKey == ToolModes.newChat ? model.startMode ?? chat.mode : chat.mode
     }
     private func pickToolMode(_ mode: ToolMode) {
         Haptics.impact(.medium)

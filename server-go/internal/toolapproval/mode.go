@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
@@ -17,6 +18,10 @@ import (
 //   - auto: what "Allow in This Chat" gives, for each kind of tool at once.
 //     A command that can destroy work still asks (destructiveBash).
 //   - bypass: fullKey; nothing asks in this chat.
+//
+// A chat nobody chose a mode for follows security.defaultToolMode (Settings →
+// General), so its value counts at once in every such chat, old or new. A
+// chat set to ask by hand is noted (askKey) and keeps asking.
 const (
 	ModeAsk    = "ask"
 	ModeAuto   = "auto"
@@ -27,6 +32,10 @@ const (
 var modeSources = []string{"bash", "acp", "ptc"}
 
 func fullKey(threadID string) string { return "full:thread:" + threadID + ":all" }
+
+// askKey notes that a chat was set to ask by hand. By itself it allows
+// nothing, and an older server reads it as "ask".
+func askKey(threadID string) string { return "mode:thread:" + threadID }
 
 func allKeys(threadID string) []string {
 	out := make([]string, len(modeSources))
@@ -68,7 +77,80 @@ func (d *Dispatcher) modeAllows(db *sql.DB, tid string, keys []string) bool {
 		return true
 	}
 	room := d.shownIn(tid)
-	return room != tid && (d.granted(db, true, []string{fullKey(room)}) || d.granted(db, true, keysIn(keys, tid, room)))
+	if room != tid && (d.granted(db, true, []string{fullKey(room)}) || d.granted(db, true, keysIn(keys, tid, room))) {
+		return true
+	}
+	return modeRuns(defaultMode(db), keys) && !d.chose(db, room)
+}
+
+// modeRuns is whether a mode lets a request with these keys go: a command
+// that can destroy work has no ":all" key.
+func modeRuns(mode string, keys []string) bool {
+	return mode == ModeBypass || mode == ModeAuto && slices.ContainsFunc(keys, func(k string) bool { return keyMode(k) == ModeAuto })
+}
+
+// chose is whether someone picked this chat's mode. "Allow in This Chat" is
+// no such choice: it allows one kind of tool and says nothing of the others.
+func (d *Dispatcher) chose(db *sql.DB, threadID string) bool {
+	if d.granted(db, true, []string{askKey(threadID)}) || d.granted(db, true, []string{fullKey(threadID)}) {
+		return true
+	}
+	for _, k := range allKeys(threadID) {
+		if !d.granted(db, true, []string{k}) {
+			return false
+		}
+	}
+	return true
+}
+
+// DefaultModeOf is security.defaultToolMode in a settings object: the mode
+// of every chat without one of its own.
+func DefaultModeOf(settings *jsonx.Object) string {
+	if settings == nil {
+		return ModeAsk
+	}
+	sec, ok := jsonx.AsObject(settings.Val("security"))
+	if !ok {
+		return ModeAsk
+	}
+	switch m, _ := sec.Val("defaultToolMode").(string); m {
+	case ModeAuto, ModeBypass:
+		return m
+	}
+	return ModeAsk
+}
+
+func defaultMode(db *sql.DB) string { return DefaultModeOf(storedSettings(db)) }
+
+// DefaultMode is the stored one.
+func (d *Dispatcher) DefaultMode() string { return defaultMode(d.database()) }
+
+// DefaultModeSet follows a change of the default: the cards it would not
+// have raised are answered, and the clients hear of it as the mode of the
+// chat "", the next new one.
+func (d *Dispatcher) DefaultModeSet() {
+	db := d.database()
+	mode := defaultMode(db)
+	type card struct {
+		id, thread string
+		keys       []string
+	}
+	var cards []card
+	d.mu.Lock()
+	for id, e := range d.pending {
+		if e.thread != "" {
+			cards = append(cards, card{id, e.thread, e.keys})
+		}
+	}
+	d.mu.Unlock()
+	n := 0
+	for _, c := range cards {
+		if d.modeAllows(db, c.thread, c.keys) && d.finalize(c.id, Decision{Approved: true, Reason: "approved", Action: "allow_once"}) {
+			n++
+		}
+	}
+	log.Printf("[ToolApproval] default permission mode: %s (%d waiting answered)", mode, n)
+	d.emitMode("", mode)
 }
 
 func (d *Dispatcher) shownIn(threadID string) string {
@@ -89,23 +171,27 @@ func keysIn(keys []string, from, to string) []string {
 	return out
 }
 
-// Modes are the chats whose permission mode is not ask.
+// Modes are the chats whose permission mode is not simply the default's:
+// those someone picked one for, and those with an "Allow in This Chat".
 func (d *Dispatcher) Modes() map[string]string {
-	out := map[string]string{}
+	keys := map[string]map[string]bool{}
 	add := func(key, thread string) {
-		m := keyMode(key)
-		if thread == "" || m == ModeAsk || out[thread] == ModeBypass {
+		if thread == "" || keyMode(key) == ModeAsk && key != askKey(thread) {
 			return
 		}
-		out[thread] = m
+		if keys[thread] == nil {
+			keys[thread] = map[string]bool{}
+		}
+		keys[thread][key] = true
 	}
 	d.mu.Lock()
 	for k := range d.grants {
 		add(k, grantThread(k))
 	}
 	d.mu.Unlock()
-	if db := d.database(); db != nil {
-		if rows, err := db.Query(`SELECT policy_key, thread_id FROM tool_approval_grants WHERE policy_key LIKE '%:all'`); err == nil {
+	db := d.database()
+	if db != nil {
+		if rows, err := db.Query(`SELECT policy_key, thread_id FROM tool_approval_grants WHERE policy_key LIKE '%:all' OR policy_key LIKE 'mode:thread:%'`); err == nil {
 			defer rows.Close()
 			for rows.Next() {
 				var key, id string
@@ -113,6 +199,21 @@ func (d *Dispatcher) Modes() map[string]string {
 					add(key, id)
 				}
 			}
+		}
+	}
+	def := defaultMode(db)
+	out := make(map[string]string, len(keys))
+	for id, has := range keys {
+		all := !slices.ContainsFunc(allKeys(id), func(k string) bool { return !has[k] })
+		switch asked := has[askKey(id)]; {
+		case has[fullKey(id)]:
+			out[id] = ModeBypass
+		case asked && len(has) == 1:
+			out[id] = ModeAsk
+		case def == ModeBypass && !asked && !all:
+			out[id] = ModeBypass
+		default:
+			out[id] = ModeAuto
 		}
 	}
 	return out
@@ -137,14 +238,20 @@ func (d *Dispatcher) SetMode(threadID, mode string) error {
 		if err := d.Revoke(threadID); err != nil {
 			return err
 		}
-		d.emitMode(threadID, mode)
-		return nil
+		keys = []string{askKey(threadID)}
 	case ModeAuto:
 		keys = allKeys(threadID)
 	case ModeBypass:
 		keys = []string{fullKey(threadID)}
 	default:
 		return fmt.Errorf("unknown permission mode %q", mode)
+	}
+	var gone []string
+	if mode != ModeAsk {
+		gone = append(gone, askKey(threadID))
+	}
+	if mode == ModeAuto {
+		gone = append(gone, fullKey(threadID))
 	}
 	if db := d.database(); db != nil {
 		now := d.clock().UTC().Format("2006-01-02T15:04:05.000Z")
@@ -153,8 +260,8 @@ func (d *Dispatcher) SetMode(threadID, mode string) error {
 			return err
 		}
 		defer tx.Rollback()
-		if mode == ModeAuto {
-			if _, err := tx.Exec(`DELETE FROM tool_approval_grants WHERE policy_key = ?`, fullKey(threadID)); err != nil {
+		for _, k := range gone {
+			if _, err := tx.Exec(`DELETE FROM tool_approval_grants WHERE policy_key = ?`, k); err != nil {
 				return err
 			}
 		}
@@ -182,8 +289,8 @@ func (d *Dispatcher) SetMode(threadID, mode string) error {
 	if d.grants == nil {
 		d.grants = map[string]bool{}
 	}
-	if mode == ModeAuto {
-		delete(d.grants, fullKey(threadID))
+	for _, k := range gone {
+		delete(d.grants, k)
 	}
 	for _, k := range keys {
 		d.grants[k] = true
@@ -192,11 +299,7 @@ func (d *Dispatcher) SetMode(threadID, mode string) error {
 		if e.thread == "" || e.thread != threadID && shown[e.thread] != threadID {
 			continue
 		}
-		ok := mode == ModeBypass
-		for _, k := range keysIn(e.keys, e.thread, threadID) {
-			ok = ok || d.grants[k]
-		}
-		if ok {
+		if modeRuns(mode, e.keys) {
 			waiting = append(waiting, id)
 		}
 	}

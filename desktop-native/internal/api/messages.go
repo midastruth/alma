@@ -107,14 +107,16 @@ func (c *Client) HandoffApprovals(ctx context.Context) ([]ApprovalRequest, error
 }
 
 // ToolGrants are the chats whose "Allow in This Chat" still stands, and each
-// chat's permission mode ("auto", "bypass") where it does not ask. Modes is
-// nil on a server that knows none. Asks is whether the tools of the chat
+// chat's permission mode where it has its own; every other chat is on
+// DefaultMode ("" on a server without one: they ask). Modes is nil on a
+// server that knows none. Asks is whether the tools of the chat
 // asked about can show a card at all ("Auto-approve all tool requests", a
 // trusted project, a routine's or a channel's chat: never).
 type ToolGrants struct {
-	ThreadIDs []string          `json:"threadIds"`
-	Modes     map[string]string `json:"modes"`
-	Asks      bool              `json:"asks"`
+	ThreadIDs   []string          `json:"threadIds"`
+	Modes       map[string]string `json:"modes"`
+	DefaultMode string            `json:"defaultMode"`
+	Asks        bool              `json:"asks"`
 }
 
 // ToolGrants reads them; threadID is the chat Asks is about, "" a new one.
