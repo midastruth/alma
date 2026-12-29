@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/yetone/alma/desktop-native/internal/i18n"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
@@ -184,7 +185,7 @@ func (a *App) w3Root(c *ui.Context, p *theme.Palette) {
 			ui.Box(c.Key("w3-side")).Absolute().Left(0).Top(0).Height(b.H).Width(lw).Background(t.surface).
 				InsetShadow(-1, 0, 0, 0, t.highlight).InsetShadow(-2, 0, 0, 0, t.shadow).PassThrough()
 		}
-		w3Band(c, "Alma")
+		w3Band(c, i18n.Brand("Alma"))
 	})
 }
 

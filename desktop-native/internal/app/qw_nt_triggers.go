@@ -400,7 +400,7 @@ func (a *App) qwNtReplyNotification(threadID, messageID, overview string) {
 		}
 		title := strings.TrimSpace(th.Title)
 		if title == "" {
-			title = "Alma"
+			title = i18n.Brand("Alma")
 		}
 		a.update(func() {
 			// focusedWindowShowsThread: the main window, focused, on it.

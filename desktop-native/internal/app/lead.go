@@ -673,7 +673,7 @@ func (a *App) leadArchive(r *leadRef, child string, archived bool) {
 func (a *App) leadNewLead() {
 	c := a.client
 	if c == nil {
-		a.showToast("Not connected to the Alma server yet")
+		a.showToast(i18n.Brand("Not connected to the Alma server yet"))
 		return
 	}
 	scope := a.ux39Active()
@@ -1123,7 +1123,7 @@ func leadStateLabel(state string) string {
 func leadAgentLabel(agent string) string {
 	switch agent {
 	case "alma":
-		return "Alma"
+		return i18n.Brand("Alma")
 	case "claude":
 		return "Claude Code"
 	case "codex":

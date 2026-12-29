@@ -551,7 +551,7 @@ func (a *App) cvOnbMain(c *ui.Context, o *cvOnboarding) {
 		if o.title {
 			tv = 1
 		}
-		t := cvSerifShadowText(c.Key("cv-onb-title"), cvBrandTitle, 58.5, 58.5, 500, ui.RGBA(255, 255, 255, 1), shadow)
+		t := cvSerifShadowText(c.Key("cv-onb-title"), i18n.Brand(cvBrandTitle), 58.5, 58.5, 500, ui.RGBA(255, 255, 255, 1), shadow)
 		if v := t.AnimateWith(cvOnbTitleKey{}, tv, cvOnbTitleFade, twEaseOut); v < 1 {
 			t.Opacity(v)
 		}

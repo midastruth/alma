@@ -307,7 +307,7 @@ func (a *App) bgdPicture(c *ui.Context, p *theme.Palette, live bool) {
 				g.Opacity(.42 + .58*g.AnimateWith(bgdLiveKey{}, boolf(live), 280*time.Millisecond, hdcEaseOut))
 				g.Children(func() {
 					ui.Box(c.Key("name")).Padding(2, 6).Radius(5).Background(p.Foreground).Children(func() {
-						ui.Text(c, "Alma").FontSize(9.5).LineHeight(1.25).FontWeight(600).TextColor(p.Card).NoWrap()
+						ui.Text(c, i18n.Brand("Alma")).FontSize(9.5).LineHeight(1.25).FontWeight(600).TextColor(p.Card).NoWrap()
 					})
 					for i := range 2 {
 						ui.Column(c.Key("tab" + strconv.Itoa(i))).Width(46).Height(17).Justify(ui.SpaceBetween).Children(func() {

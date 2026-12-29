@@ -1,5 +1,5 @@
 /* The Send Message shortcut's summary (AlmaIntents.swift). */
-"Send ${text} to Alma" = "把 ${text} 發給 Alma";
+"Send ${text} to Alma" = "把 ${text} 發給 omalchemy";
 
 /* The button atop an agent chat that loads the page before the first row (AgentPaneView.swift). */
 "Load earlier messages" = "載入更早的訊息";
@@ -36,7 +36,7 @@
 "%lld working" = "%lld 個工作中";
 "1 subagent working" = "1 個子 Agent 工作中";
 "1 tool call" = "1 次工具呼叫";
-"A few times a day Alma looks around and texts you when something is worth saying." = "Alma 每天會看幾次，有值得說的事就給你發訊息。";
+"A few times a day Alma looks around and texts you when something is worth saying." = "omalchemy 每天會看幾次，有值得說的事就給你發訊息。";
 "A folder on your computer. Leave it empty for your home folder." = "電腦上的一個資料夾。留空則使用你的主目錄。";
 "A model ID your provider takes, such as glm-4.6. Claude Code checks it before switching." = "你的供應商支援的模型 ID，例如 glm-4.6。Claude Code 會在切換前驗證。";
 "A short reply." = "簡短回覆。";
@@ -57,19 +57,19 @@
 "Archived · %lld" = "已封存 · %lld";
 "All kinds" = "全部類型";
 "Allow" = "允許";
-"Allow Alma to use the microphone and speech recognition in Settings to talk instead of typing." = "在設定中允許 Alma 使用麥克風和語音辨識，就能用說話代替打字。";
-"Allow Alma to use the microphone in Settings to talk instead of typing." = "在設定中允許 Alma 使用麥克風，就能用說話代替打字。";
+"Allow Alma to use the microphone and speech recognition in Settings to talk instead of typing." = "在設定中允許 omalchemy 使用麥克風和語音辨識，就能用說話代替打字。";
+"Allow Alma to use the microphone in Settings to talk instead of typing." = "在設定中允許 omalchemy 使用麥克風，就能用說話代替打字。";
 "Allow the camera in Settings, or paste the pairing link instead." = "請在設定中允許使用相機，或改為貼上配對連結。";
-"Alma can't read %@'s chat on the computer it runs on. Use the screen view instead." = "Alma 無法在執行 %@ 的電腦上讀取它的對話，請改用螢幕檢視。";
-"Alma can't tell which %@ session this pane is in yet. Use the screen view until then." = "Alma 還無法確定這個窗格是哪個 %@ 工作階段，在此之前請使用螢幕檢視。";
-"Alma decides whether to tell you, and hands real work to a thread." = "Alma 會判斷是否告訴你，並把真正要做的事交給一個對話。";
-"Alma didn't finish opening the last two times, so it opened on the chat list without restoring the last page. Updating Alma in TestFlight usually fixes this." = "Alma 最近兩次都沒能正常開啟，所以這次直接開啟對話列表，沒有恢復上次的頁面。在 TestFlight 中更新 Alma 通常可以解決。";
-"Alma couldn’t connect to the desktop D-Bus session bus on your computer." = "Alma 無法連線到電腦上的桌面 D-Bus 工作階段匯流排。";
-"Alma on your Mac couldn’t read notifications. It will keep trying." = "Mac 上的 Alma 無法讀取通知，會繼續嘗試。";
-"Alma on your Mac needs Full Disk Access to read notifications. Turn it on in System Settings → Privacy & Security → Full Disk Access." = "Mac 上的 Alma 需要「完全取用磁碟權限」才能讀取通知。請在 系統設定 → 隱私與安全性 → 完全取用磁碟權限 中開啟。";
-"Alma on your computer couldn’t read notifications. It will keep trying." = "電腦上的 Alma 無法讀取通知，會繼續嘗試。";
-"Alma opened in safe mode" = "Alma 已以安全模式開啟";
-"Alma, your conversation" = "Alma，你的對話";
+"Alma can't read %@'s chat on the computer it runs on. Use the screen view instead." = "omalchemy 無法在執行 %@ 的電腦上讀取它的對話，請改用螢幕檢視。";
+"Alma can't tell which %@ session this pane is in yet. Use the screen view until then." = "omalchemy 還無法確定這個窗格是哪個 %@ 工作階段，在此之前請使用螢幕檢視。";
+"Alma decides whether to tell you, and hands real work to a thread." = "omalchemy 會判斷是否告訴你，並把真正要做的事交給一個對話。";
+"Alma didn't finish opening the last two times, so it opened on the chat list without restoring the last page. Updating Alma in TestFlight usually fixes this." = "omalchemy 最近兩次都沒能正常開啟，所以這次直接開啟對話列表，沒有恢復上次的頁面。在 TestFlight 中更新 omalchemy 通常可以解決。";
+"Alma couldn’t connect to the desktop D-Bus session bus on your computer." = "omalchemy 無法連線到電腦上的桌面 D-Bus 工作階段匯流排。";
+"Alma on your Mac couldn’t read notifications. It will keep trying." = "Mac 上的 omalchemy 無法讀取通知，會繼續嘗試。";
+"Alma on your Mac needs Full Disk Access to read notifications. Turn it on in System Settings → Privacy & Security → Full Disk Access." = "Mac 上的 omalchemy 需要「完全取用磁碟權限」才能讀取通知。請在 系統設定 → 隱私與安全性 → 完全取用磁碟權限 中開啟。";
+"Alma on your computer couldn’t read notifications. It will keep trying." = "電腦上的 omalchemy 無法讀取通知，會繼續嘗試。";
+"Alma opened in safe mode" = "omalchemy 已以安全模式開啟";
+"Alma, your conversation" = "omalchemy，你的對話";
 "Always kept" = "始終保留";
 "Annotate and edit" = "標註並編輯";
 "App Switcher" = "應用程式切換器";
@@ -91,8 +91,8 @@
 "Background command" = "背景指令";
 "Background runs" = "背景執行";
 "Background runs are paused until tomorrow." = "背景執行已暫停到明天。";
-"Background runs show here with Alma v0.4.408 or later on your Mac." = "Mac 上的 Alma 為 v0.4.408 或更新版本時，背景執行會顯示在這裡。";
-"Background runs, requests waiting for your OK and their rules show here with Alma v0.4.408 or later on your Mac." = "Mac 上的 Alma 為 v0.4.408 或更新版本時，背景執行、等待你確認的請求及其規則會顯示在這裡。";
+"Background runs show here with Alma v0.4.408 or later on your Mac." = "Mac 上的 omalchemy 為 v0.4.408 或更新版本時，背景執行會顯示在這裡。";
+"Background runs, requests waiting for your OK and their rules show here with Alma v0.4.408 or later on your Mac." = "Mac 上的 omalchemy 為 v0.4.408 或更新版本時，背景執行、等待你確認的請求及其規則會顯示在這裡。";
 "Background sessions" = "背景工作階段";
 "Background task" = "背景任務";
 "Balanced" = "均衡";
@@ -111,9 +111,9 @@
 "Change files and run commands" = "修改檔案和執行指令";
 "Chat" = "對話";
 "Chats" = "對話";
-"Chats Alma started for background tasks" = "Alma 為背景任務開始的對話";
-"Chats Alma started for background tasks and herdr follow-ups. Favorite one to keep it on the main list." = "Alma 為背景任務和 herdr 跟進而開始的對話。收藏後會保留在主列表中。";
-"Chats Alma starts for background tasks show up here." = "Alma 為背景任務開始的對話會顯示在這裡。";
+"Chats Alma started for background tasks" = "omalchemy 為背景任務開始的對話";
+"Chats Alma started for background tasks and herdr follow-ups. Favorite one to keep it on the main list." = "omalchemy 為背景任務和 herdr 跟進而開始的對話。收藏後會保留在主列表中。";
+"Chats Alma starts for background tasks show up here." = "omalchemy 為背景任務開始的對話會顯示在這裡。";
 "Chats and search" = "對話和搜尋";
 "Choose File" = "選擇檔案";
 "Choose the whole desktop or one window" = "選擇整個桌面或單個視窗";
@@ -136,7 +136,7 @@
 "Computer" = "電腦";
 "Computer screen" = "電腦螢幕";
 "Connect" = "連線";
-"Connect Alma to this computer?" = "要把 Alma 連線到這台電腦嗎？";
+"Connect Alma to this computer?" = "要把 omalchemy 連線到這台電腦嗎？";
 "Connected" = "已連線";
 "Connected · Direct" = "已連線 · 直連";
 "Connected · Local network" = "已連線 · 區域網直連";
@@ -228,7 +228,7 @@
 "Encryption" = "加密";
 "Ended" = "已結束";
 "Engine" = "引擎";
-"Enter an address above to open it in Alma's browser on your computer, or wait for Alma to browse." = "在上方輸入網址，即可在電腦上的 Alma 瀏覽器中開啟，或等待 Alma 瀏覽。";
+"Enter an address above to open it in Alma's browser on your computer, or wait for Alma to browse." = "在上方輸入網址，即可在電腦上的 omalchemy 瀏覽器中開啟，或等待 omalchemy 瀏覽。";
 "Enter an address above to open it in this tab on your computer." = "在上方輸入網址，即可在電腦上的這個分頁中開啟。";
 "Entire Screen" = "整個螢幕";
 "Every face has the Nerd Font symbols, so a prompt that draws icons on your computer draws them here too." = "所有字型都帶 Nerd Font 符號，電腦上提示符裡的圖示在這裡也能正常顯示。";
@@ -317,8 +317,8 @@
 "Mark a spot and describe it first" = "請先標記一處並描述它";
 "Memories" = "記憶";
 "Message" = "訊息";
-"Message Alma" = "給 Alma 發訊息";
-"Messages the Alma bot won’t answer itself: DMs from others, and group replies or @-mentions for you." = "Alma 機器人不會自己回答的訊息：別人的私信，以及群裡回覆你或 @ 你的訊息。";
+"Message Alma" = "給 omalchemy 發訊息";
+"Messages the Alma bot won’t answer itself: DMs from others, and group replies or @-mentions for you." = "omalchemy 機器人不會自己回答的訊息：別人的私信，以及群裡回覆你或 @ 你的訊息。";
 "Microphone is off" = "麥克風已關閉";
 "Model" = "模型";
 "Model ID" = "模型 ID";
@@ -341,7 +341,7 @@
 "Needs Input" = "需要輸入";
 "Needs Remote Access" = "需要遠端存取";
 "Not supported by this relay" = "目前的中繼不支援";
-"Your computer uses a self-hosted relay without push keys, so it can't notify this phone. Notifications reach the Alma app only through the Alma relay." = "電腦使用的自建中繼沒有推送金鑰，無法向這支手機傳送通知。Alma App 只能經由 Alma 官方中繼收到通知。";
+"Your computer uses a self-hosted relay without push keys, so it can't notify this phone. Notifications reach the Alma app only through the Alma relay." = "電腦使用的自建中繼沒有推送金鑰，無法向這支手機傳送通知。omalchemy App 只能經由 omalchemy 官方中繼收到通知。";
 "Needs You" = "需要你";
 "Needs input" = "需要輸入";
 "Needs your OK" = "需要你確認";
@@ -394,7 +394,7 @@
 "offline" = "離線";
 "Online" = "線上";
 "On" = "開";
-"On your computer, open Alma → Settings → Remote Access." = "在電腦上開啟 Alma → 設定 → 遠端存取。";
+"On your computer, open Alma → Settings → Remote Access." = "在電腦上開啟 omalchemy → 設定 → 遠端存取。";
 "On your local Wi-Fi" = "在本機 Wi-Fi 中";
 "Don't show again" = "不再提示";
 "Local Wi-Fi notice" = "本機 Wi-Fi 提示";
@@ -450,7 +450,7 @@
 "Quote Selection" = "引用所選內容";
 "Quote…" = "引用…";
 "React with %@" = "用 %@ 回應";
-"Read Alma's replies aloud" = "朗讀 Alma 的回覆";
+"Read Alma's replies aloud" = "朗讀 omalchemy 的回覆";
 "Read with the phone's voice" = "用手機自帶的聲音朗讀";
 "Read Aloud" = "朗讀";
 "Recap" = "回顧";
@@ -480,7 +480,7 @@
 "Reorder Projects…" = "重新排序專案…";
 "Reply" = "回覆";
 "Reply to %@: %@" = "回覆%1$@：%2$@";
-"Replying to Alma" = "回覆 Alma";
+"Replying to Alma" = "回覆 omalchemy";
 "Replying to yourself" = "回覆你自己";
 "Report" = "報告";
 "Report results to the chat" = "把結果彙報到對話";
@@ -506,7 +506,7 @@
 "Routine · Paused" = "例行任務 · 已暫停";
 "Routine · Removed" = "例行任務 · 已刪除";
 "Routines" = "例行任務";
-"Routines, work you hand to Alma and its herdr chats show here while they run." = "例行任務、你交給 Alma 的工作以及它的 herdr 對話，執行時會顯示在這裡。";
+"Routines, work you hand to Alma and its herdr chats show here while they run." = "例行任務、你交給 omalchemy 的工作以及它的 herdr 對話，執行時會顯示在這裡。";
 "Rules" = "規則";
 "Run now" = "立即執行";
 "Running" = "執行中";
@@ -514,7 +514,7 @@
 "Running tasks" = "執行中的任務";
 "Same as computer paints the theme the computer has chosen for this appearance, so both terminals look alike." = "「跟隨電腦」會使用電腦為目前外觀選擇的主題，讓兩邊的終端看起來一樣。";
 "Scan QR code" = "掃描 QR Code";
-"Scan the QR in Alma → Settings → Remote Access" = "掃描 Alma → 設定 → 遠端存取 中的 QR Code";
+"Scan the QR in Alma → Settings → Remote Access" = "掃描 omalchemy → 設定 → 遠端存取 中的 QR Code";
 "Screen" = "螢幕";
 "Screen unavailable" = "螢幕不可用";
 "Screen width" = "螢幕寬度";
@@ -650,15 +650,15 @@
 "Unmute %@" = "取消靜音 %@";
 "Unmute Tab" = "取消靜音分頁";
 "Unpin" = "取消置頂";
-"Update Alma on the computer to see which is in use" = "更新電腦上的 Alma 才能看到正在使用哪個";
+"Update Alma on the computer to see which is in use" = "更新電腦上的 omalchemy 才能看到正在使用哪個";
 "“%@” isn't installed there" = "那邊沒有安裝 %@";
 "“%@” took too long" = "「%@」太久沒有回應";
 "“%@” listed no models" = "「%@」沒有列出任何模型";
 "“%@” failed" = "「%@」出錯了";
-"Update Alma on your Mac" = "請更新 Mac 上的 Alma";
-"Update Alma on your computer to create projects from here." = "更新電腦上的 Alma 後即可在這裡建立專案。";
-"Update Alma on your computer to follow the subagent's own steps. Its result is below." = "更新電腦上的 Alma 後才能檢視子 Agent 的每一步，下面是它的結果。";
-"Update Alma on your computer to read %@'s chats here. Use the screen view until then." = "更新電腦上的 Alma 後即可在這裡閱讀 %@ 的對話，在此之前請使用螢幕檢視。";
+"Update Alma on your Mac" = "請更新 Mac 上的 omalchemy";
+"Update Alma on your computer to create projects from here." = "更新電腦上的 omalchemy 後即可在這裡建立專案。";
+"Update Alma on your computer to follow the subagent's own steps. Its result is below." = "更新電腦上的 omalchemy 後才能檢視子 Agent 的每一步，下面是它的結果。";
+"Update Alma on your computer to read %@'s chats here. Use the screen view until then." = "更新電腦上的 omalchemy 後即可在這裡閱讀 %@ 的對話，在此之前請使用螢幕檢視。";
 "Use This Folder" = "使用此資料夾";
 "Use the browser" = "使用瀏覽器";
 "Use these words" = "使用這些文字";
@@ -678,8 +678,8 @@
 "Waiting…" = "等待中…";
 "Warning" = "警告";
 "Web search, fetching pages" = "網頁搜尋、抓取頁面";
-"What Alma does" = "Alma 做了什麼";
-"What came of work Alma did on the side, as a message from her." = "Alma 在背景完成的工作，會以她的訊息告訴你結果。";
+"What Alma does" = "omalchemy 做了什麼";
+"What came of work Alma did on the side, as a message from her." = "omalchemy 在背景完成的工作，會以她的訊息告訴你結果。";
 "What routines, dispatched work and routed messages may do in the background. “Ask first” holds the step and asks you here and in the chat." = "例行任務、派發的工作和轉傳的訊息在背景可以做什麼。「先詢問」會暫停這一步，並在這裡和對話中詢問你。";
 "What to change here?" = "這裡要改什麼？";
 "When off, messages are only noted." = "關閉時，訊息只做記錄。";
@@ -730,7 +730,7 @@
 "%lld other steps" = "其他 %lld 步";
 "Recurring" = "迴圈";
 "Message from @%@" = "來自 @%@ 的訊息";
-"Update Alma on your computer to browse an agent's files." = "更新電腦上的 Alma 後才能瀏覽 Agent 的檔案。";
+"Update Alma on your computer to browse an agent's files." = "更新電腦上的 omalchemy 後才能瀏覽 Agent 的檔案。";
 "1 tab" = "1 個分頁";
 "%lld tabs" = "%lld 個分頁";
 "1 agent" = "1 個 Agent";
@@ -754,16 +754,16 @@
 "This pane is no longer open." = "這個窗格已經關閉。";
 "The restart didn't work." = "重啟沒有成功。";
 "Deny" = "拒絕";
-"It's on another device. Open Alma to answer." = "它在另一台裝置上。請開啟 Alma 回答。";
-"Alma isn't paired with this device." = "Alma 尚未與這台裝置配對。";
-"Open Alma to answer." = "請開啟 Alma 回答。";
-"The question changed. Open Alma to see it." = "問題已經變了。請開啟 Alma 檢視。";
+"It's on another device. Open Alma to answer." = "它在另一台裝置上。請開啟 omalchemy 回答。";
+"Alma isn't paired with this device." = "omalchemy 尚未與這台裝置配對。";
+"Open Alma to answer." = "請開啟 omalchemy 回答。";
+"The question changed. Open Alma to see it." = "問題已經變了。請開啟 omalchemy 檢視。";
 "Couldn't answer the agent" = "沒能回答 Agent";
 "The computer answered with HTTP %lld." = "電腦回傳了 HTTP %lld。";
-"Update Alma on your computer to do this from here." = "更新電腦上的 Alma 後才能在這裡操作。";
-"Update Alma on your computer to restart %@ from here." = "更新電腦上的 Alma 後才能在這裡重啟 %@。";
+"Update Alma on your computer to do this from here." = "更新電腦上的 omalchemy 後才能在這裡操作。";
+"Update Alma on your computer to restart %@ from here." = "更新電腦上的 omalchemy 後才能在這裡重啟 %@。";
 "Lost touch with the computer while %@ restarted. Check the screen." = "%@ 重啟時與電腦失去了聯絡，請檢視螢幕。";
-"Update Alma on your computer to send files." = "更新電腦上的 Alma 後才能傳送檔案。";
+"Update Alma on your computer to send files." = "更新電腦上的 omalchemy 後才能傳送檔案。";
 "Upload failed." = "上傳失敗。";
 "Agents" = "Agent";
 "Message %@" = "給 %@ 發訊息";
@@ -809,8 +809,8 @@
 "Speech recognition couldn't start." = "語音辨識無法啟動。";
 "Stopped: a call or another app took the microphone." = "已停止：通話或其他應用程式佔用了麥克風。";
 "The phone's audio restarted. Try again." = "手機音訊已重啟，請重試。";
-"Allow Alma to use the microphone and speech recognition in Settings." = "請在設定中允許 Alma 使用麥克風和語音辨識。";
-"Allow Alma to use the microphone in Settings." = "請在設定中允許 Alma 使用麥克風。";
+"Allow Alma to use the microphone and speech recognition in Settings." = "請在設定中允許 omalchemy 使用麥克風和語音辨識。";
+"Allow Alma to use the microphone in Settings." = "請在設定中允許 omalchemy 使用麥克風。";
 "Speech recognition isn't available right now." = "語音辨識暫時不可用。";
 "Download the %@ model in Settings → Voice Input." = "請在 設定 → 語音輸入 中下載 %@ 模型。";
 "Add your Doubao keys in Settings → Voice Input." = "請在 設定 → 語音輸入 中新增豆包金鑰。";
@@ -860,15 +860,15 @@
 "Content" = "內容";
 "Browser" = "瀏覽器";
 "Control" = "控制";
-"Alma can't tell you when a reply finishes or it has a question while you're away from your computer." = "你不在電腦旁時，Alma 無法在回覆完成或有問題要問時通知你。";
-"Notifications travel through Remote Access. Turn it on in Alma on your computer (Settings → Remote Access) and pair again." = "通知經由遠端存取送達。請在電腦上的 Alma 中開啟（設定 → 遠端存取），然後重新配對。";
-"Alma tells you when a reply finishes or it has a question, while you're away from your computer." = "你不在電腦旁時，Alma 會在回覆完成或有問題要問時通知你。";
+"Alma can't tell you when a reply finishes or it has a question while you're away from your computer." = "你不在電腦旁時，omalchemy 無法在回覆完成或有問題要問時通知你。";
+"Notifications travel through Remote Access. Turn it on in Alma on your computer (Settings → Remote Access) and pair again." = "通知經由遠端存取送達。請在電腦上的 omalchemy 中開啟（設定 → 遠端存取），然後重新配對。";
+"Alma tells you when a reply finishes or it has a question, while you're away from your computer." = "你不在電腦旁時，omalchemy 會在回覆完成或有問題要問時通知你。";
 "Connection" = "連線";
 "End-to-end" = "端到端";
 "Transport only" = "僅傳輸層";
 "this device" = "此裝置";
 "Follows this device's appearance" = "跟隨本裝置的外觀";
-"The computer uses Alma's stock look" = "電腦使用 Alma 的預設外觀";
+"The computer uses Alma's stock look" = "電腦使用 omalchemy 的預設外觀";
 "The computer's theme is not here yet" = "電腦的主題這裡還沒有";
 "On this device. Words appear as you speak; SenseVoice re-reads them when you finish." = "在本機執行。邊說邊出字；說完後 SenseVoice 會再校對一遍。";
 "On this device, in your phone's language. Nothing to set up." = "在本機執行，使用手機的語言，無需設定。";
@@ -911,7 +911,7 @@
 "1 step" = "1 個步驟";
 "1 tool used" = "使用了 1 個工具";
 "Add a note" = "新增備註";
-"Allow Alma to add photos in Settings to save images." = "請在設定中允許 Alma 新增照片，以便儲存圖片。";
+"Allow Alma to add photos in Settings to save images." = "請在設定中允許 omalchemy 新增照片，以便儲存圖片。";
 "Arrow" = "箭頭";
 "Attachment" = "附件";
 "Background run" = "背景執行";
@@ -1006,10 +1006,10 @@
 "System note" = "系統備註";
 "task %@" = "任務 %@";
 "task" = "任務";
-"Tell Alma what matters to you and it keeps it here." = "告訴 Alma 你在意的事，它會記在這裡。";
-"That isn't an Alma pairing link." = "這不是 Alma 配對連結。";
+"Tell Alma what matters to you and it keeps it here." = "告訴 omalchemy 你在意的事，它會記在這裡。";
+"That isn't an Alma pairing link." = "這不是 omalchemy 配對連結。";
 "The computer did not open the socket in time" = "電腦未能及時開啟連線";
-"Alma on this computer doesn't answer for bots right now. Restart Alma there; if that doesn't help, install its latest version again." = "這台電腦上的 Alma 現在不回應機器人的請求。請在那台電腦上重新啟動 Alma；還是不行的話，重新安裝最新版。";
+"Alma on this computer doesn't answer for bots right now. Restart Alma there; if that doesn't help, install its latest version again." = "這台電腦上的 omalchemy 現在不回應機器人的請求。請在那台電腦上重新啟動 omalchemy；還是不行的話，重新安裝最新版。";
 "The computer's answer couldn't be read." = "沒能讀懂電腦傳回的內容。";
 "The computer did not respond in time" = "電腦未能及時回應";
 "The computer stopped answering through the relay" = "電腦已停止透過中繼回應";
@@ -1043,7 +1043,7 @@
 "Weekends" = "週末";
 "Work" = "工作";
 "Worked" = "已處理";
-"Your computer isn't connected to the relay right now. Make sure it's awake with Alma running, then try again." = "你的電腦目前未連線到中繼。請確認電腦處於喚醒狀態且 Alma 正在執行，然後重試。";
+"Your computer isn't connected to the relay right now. Make sure it's awake with Alma running, then try again." = "你的電腦目前未連線到中繼。請確認電腦處於喚醒狀態且 omalchemy 正在執行，然後重試。";
 "Your message didn't reach your computer." = "訊息未送達你的電腦。";
 "your message" = "你的訊息";
 "%@. %@." = "%1$@。%2$@。";
@@ -1250,7 +1250,7 @@
 "Relay only" = "僅中繼";
 "No update is ready on the computer." = "電腦上還沒有可安裝的更新。";
 "The update isn't downloaded on the computer yet." = "電腦上的更新還沒下載完。";
-"Alma on the computer" = "電腦上的 Alma";
+"Alma on the computer" = "電腦上的 omalchemy";
 "Restarting to update…" = "正在重啟以完成更新…";
 "Restart to update" = "重啟以更新";
 "Download update" = "下載更新";
@@ -1259,20 +1259,20 @@
 "Up to date" = "已是最新版本";
 "Couldn't Check for Updates" = "無法檢查更新";
 "Couldn't check for updates." = "無法檢查更新。";
-"Restart Alma on the computer to update?" = "重啟電腦上的 Alma 以完成更新？";
+"Restart Alma on the computer to update?" = "重啟電腦上的 omalchemy 以完成更新？";
 "Restart now" = "立即重啟";
-"Alma closes and reopens on the new version, which takes a few seconds. A reply being written stops." = "Alma 會關閉並以新版本重新開啟，只需幾秒鐘。正在生成的回覆會中斷。";
+"Alma closes and reopens on the new version, which takes a few seconds. A reply being written stops." = "omalchemy 會關閉並以新版本重新開啟，只需幾秒鐘。正在生成的回覆會中斷。";
 "Confirm on the computer" = "請在電腦上確認";
 "Couldn't restart" = "無法重啟";
-"This version of Alma on the computer asks there before it restarts. Updates after this one can be finished from the phone." = "電腦上這個版本的 Alma 會先在電腦上詢問再重啟。之後的更新就可以直接在手機上完成了。";
-"Alma %@ is ready" = "Alma %@ 已就緒";
+"This version of Alma on the computer asks there before it restarts. Updates after this one can be finished from the phone." = "電腦上這個版本的 omalchemy 會先在電腦上詢問再重啟。之後的更新就可以直接在手機上完成了。";
+"Alma %@ is ready" = "omalchemy %@ 已就緒";
 "On your computer" = "在你的電腦上";
 "On %@" = "在 %@ 上";
 "Restart" = "重啟";
 "Computer restarting to update" = "電腦正在重啟以完成更新";
 "New Folder" = "新增資料夾";
 "Couldn't create the folder" = "無法新增資料夾";
-"Update Alma on your computer to make folders from here." = "請先更新電腦上的 Alma，才能在這裡新增資料夾。";
+"Update Alma on your computer to make folders from here." = "請先更新電腦上的 omalchemy，才能在這裡新增資料夾。";
 "Picture stalled" = "畫面卡住了";
 
 /* Personal → Today (PersonalToday.kt, TodayView.kt). */
@@ -1308,10 +1308,10 @@
 "More space" = "更多空間";
 "Remote screen" = "遠端螢幕";
 "Another phone is using it. Turn this off and on again to take it back." = "另一台手機正在使用。關掉再開啟即可收回。";
-"This computer can't make a display at the phone's shape. It needs a Mac with the latest Alma." = "這台電腦無法建立手機形狀的顯示器，需要裝有最新版 Alma 的 Mac。";
+"This computer can't make a display at the phone's shape. It needs a Mac with the latest Alma." = "這台電腦無法建立手機形狀的顯示器，需要裝有最新版 omalchemy 的 Mac。";
 "The Mac has no screen of its own to put the display beside." = "這台 Mac 沒有自己的螢幕，無法在旁邊加顯示器。";
-"Something on the Mac kept making the phone's display its main one (a remote-desktop app, perhaps). Alma put it back 3 times, then stopped, so the Mac's own display is shown." = "Mac 上有程式（可能是遠端桌面軟體）一直把手機顯示器設成主顯示器。Alma 改回了 3 次都被改掉，就停了下來，先顯示 Mac 自己的螢幕。";
-"The Mac's Alma is too old to put the display beside another app's virtual display (a remote-desktop app's). Update Alma on the Mac." = "Mac 上的 Alma 版本太舊，遇到別的程式的虛擬顯示器（比如遠端桌面軟體的）不會建手機顯示器。請更新 Mac 上的 Alma。";
+"Something on the Mac kept making the phone's display its main one (a remote-desktop app, perhaps). Alma put it back 3 times, then stopped, so the Mac's own display is shown." = "Mac 上有程式（可能是遠端桌面軟體）一直把手機顯示器設成主顯示器。omalchemy 改回了 3 次都被改掉，就停了下來，先顯示 Mac 自己的螢幕。";
+"The Mac's Alma is too old to put the display beside another app's virtual display (a remote-desktop app's). Update Alma on the Mac." = "Mac 上的 omalchemy 版本太舊，遇到別的程式的虛擬顯示器（比如遠端桌面軟體的）不會建手機顯示器。請更新 Mac 上的 omalchemy。";
 "The Mac couldn't make the display: %@" = "Mac 未能建立顯示器：%@";
 "Live translation" = "即時翻譯";
 "Agent replies" = "Agent 回覆";
@@ -1320,7 +1320,7 @@
 "Bilingual" = "雙語對照";
 "Emphasize" = "突出顯示";
 "Picked up where it left off" = "已從上次中斷處繼續";
-"Alma restarted while this task was running, so it continued from where it stopped. Nothing you need to do." = "任務進行中 Alma 重啟了，已自動從中斷處接著做，無需操作。";
+"Alma restarted while this task was running, so it continued from where it stopped. Nothing you need to do." = "任務進行中 omalchemy 重啟了，已自動從中斷處接著做，無需操作。";
 
 /* Project chat filters (Discord: Been) */
 "Filter Chats" = "篩選聊天";
@@ -1407,7 +1407,7 @@
 "Full text" = "全文";
 "This message is long; showing the first %@ of %@." = "訊息過長，僅顯示前 %1$@（共 %2$@）。";
 "Couldn't bring %@ here" = "沒能把 %@ 切換到這裡";
-"Update Alma on the computer to open apps from here" = "電腦上的 Alma 需要更新，才能從這裡開啟應用程式";
+"Update Alma on the computer to open apps from here" = "電腦上的 omalchemy 需要更新，才能從這裡開啟應用程式";
 "Desktop Layout" = "以電腦版顯示";
 "Mobile Layout" = "以手機版顯示";
 "Couldn't Read Aloud" = "無法朗讀";
@@ -1419,7 +1419,7 @@
 
 /* Settings: Update All Devices */
 "Update all devices" = "更新全部裝置";
-"Update Alma on all your devices?" = "更新所有裝置上的 Alma？";
+"Update Alma on all your devices?" = "更新所有裝置上的 omalchemy？";
 "Update all" = "全部更新";
 "Each one downloads its update and restarts on it. A reply being written there stops." = "每台裝置會下載更新並重啟到新版本，正在寫的回覆會停止。";
 "%lld restarting to update" = "%lld 台正在重啟更新";
@@ -1479,7 +1479,7 @@
 "The lock screen can't be shown here. Type the password on the keyboard and press Return; the screen comes back by itself." = "鎖定畫面無法顯示，可以直接用下方鍵盤盲輸密碼並 Enter 解鎖，畫面會自動回來。";
 "Locked — type the password to unlock" = "螢幕已鎖定，可盲輸密碼解鎖";
 "Pat" = "拍一拍";
-"You patted Alma" = "你拍了拍 Alma";
+"You patted Alma" = "你拍了拍 omalchemy";
 
 /* Settings → Appearance → Text Size */
 "Text size" = "文字大小";
@@ -1552,8 +1552,8 @@
 "No skills yet" = "還沒有技能";
 "Save without asking" = "直接儲存，不再詢問";
 "Learn skills from chats" = "從對話中提取技能";
-"After a chat with many tool calls, Alma saves what it learned as a skill." = "一段呼叫了很多工具的對話結束後，Alma 會把學到的做法直接存成技能。";
-"After a chat with many tool calls, Alma suggests a skill under the reply for you to create or dismiss." = "一段呼叫了很多工具的對話結束後，Alma 會在回覆下面建議一個技能，由你決定建立還是忽略。";
+"After a chat with many tool calls, Alma saves what it learned as a skill." = "一段呼叫了很多工具的對話結束後，omalchemy 會把學到的做法直接存成技能。";
+"After a chat with many tool calls, Alma suggests a skill under the reply for you to create or dismiss." = "一段呼叫了很多工具的對話結束後，omalchemy 會在回覆下面建議一個技能，由你決定建立還是忽略。";
 "%@ is waiting for you to confirm an action. Answer it above first." = "%@ 在等你確認一個操作，先在上面回答它";
 
 "No archived chats" = "沒有已封存的對話";
@@ -1573,7 +1573,7 @@
 
 /* Herdr chat message card alignment */
 "Copy as Plain Text" = "複製為純文字";
-"Update Alma on that computer to branch a chat." = "請更新那台電腦上的 Alma 以建立對話分支。";
+"Update Alma on that computer to branch a chat." = "請更新那台電腦上的 omalchemy 以建立對話分支。";
 "Couldn't create the branch." = "無法建立分支。";
 "Lost touch with the computer while branching. Check the chat." = "建立分支時與電腦中斷連線，請檢查對話。";
 
@@ -1587,7 +1587,7 @@
 "Confirm each tool call" = "每次操作前詢問確認";
 "Claude decides when to ask" = "由 Claude 決定何時詢問";
 "Skip all permission prompts" = "跳過所有權限詢問";
-"Update Alma on your computer to change permissions from here." = "請更新電腦上的 Alma 以在此切換權限模式。";
+"Update Alma on your computer to change permissions from here." = "請更新電腦上的 omalchemy 以在此切換權限模式。";
 "Lost touch with the computer while changing permissions for %@. Check the screen." = "為 %@ 切換權限時與電腦中斷連線，請檢查螢幕。";
 
 /* Live upstream retry status */
@@ -1621,7 +1621,7 @@
 "Adapts to light, dark, and tinted home screens" = "支援淺色、深色與著色主螢幕";
 "Full-color portrait, matching desktop" = "彩色立體頭像，與桌面版一致";
 "White portrait on a dark slate tile" = "深色底上的白色線稿頭像";
-"Changes Alma's icon on your Home Screen and in the app." = "更改主螢幕和應用程式內的 Alma 圖示。";
+"Changes Alma's icon on your Home Screen and in the app." = "更改主螢幕和應用程式內的 omalchemy 圖示。";
 "This device doesn't support custom app icons." = "此裝置不支援自訂應用程式圖示。";
 "Couldn't change app icon" = "無法更改應用程式圖示";
 
@@ -1733,7 +1733,7 @@
 "Group Chat Memberships" = "群聊成員關係";
 "Join Group" = "加入群聊";
 "Join Group Chat" = "加入群聊";
-"Join this bot to Alma Team channels or external Telegram, Discord, Feishu, or WeChat groups." = "讓該機器人加入 Alma 團隊頻道，或外部 Telegram、Discord、飛書、微信群聊。";
+"Join this bot to Alma Team channels or external Telegram, Discord, Feishu, or WeChat groups." = "讓該機器人加入 omalchemy 團隊頻道，或外部 Telegram、Discord、飛書、微信群聊。";
 "Known Groups & Team Channels" = "已知群聊與團隊頻道";
 "External Group by ID" = "按 ID 加入外部群聊";
 "Not joined to any group chats." = "尚未加入任何群聊。";
@@ -1795,7 +1795,7 @@
 "Photo" = "圖片";
 "Choose Photo" = "選擇圖片";
 "This picture can't be read" = "這張圖片無法讀取";
-"Update Alma on your computer to give a bot a picture." = "更新電腦上的 Alma 後才能給機器人設定圖片。";
+"Update Alma on your computer to give a bot a picture." = "更新電腦上的 omalchemy 後才能給機器人設定圖片。";
 "Custom emoji (optional)" = "自訂表情符號（選填）";
 "Orb" = "圓球";
 "Squircle" = "方圓";
@@ -1839,13 +1839,13 @@
 "Switch Model" = "換模型繼續";
 "Use" = "使用";
 "Same as computer" = "跟隨電腦";
-"Alma and herdr" = "Alma 和 herdr";
-"Alma only" = "僅 Alma";
+"Alma and herdr" = "omalchemy 和 herdr";
+"Alma only" = "僅 omalchemy";
 "herdr only" = "僅 herdr";
 "Channels" = "頻道";
 "Unbind" = "解除綁定";
 "Bind a Chat" = "綁定工作階段";
-"Chats here continue this bot's conversation in Alma — one context everywhere." = "這些工作階段裡的訊息接著 Alma 裡和它的主對話，換頻道也是同一段上下文。";
+"Chats here continue this bot's conversation in Alma — one context everywhere." = "這些工作階段裡的訊息接著 omalchemy 裡和它的主對話，換頻道也是同一段上下文。";
 "No chats yet — message the Telegram, Discord, Feishu or WeChat bot first." = "還沒有工作階段——先在 Telegram、Discord、飛書或微信裡給機器人發則訊息。";
 "Add by chat ID…" = "按工作階段 ID 新增…";
 "Chat ID" = "工作階段 ID";
@@ -1862,8 +1862,8 @@
 "Changes & Git" = "改動和 Git";
 
 /* The guide for Alma's browser extension, under a turn that needed the browser (Chat/BrowserGuideCard.swift) */
-"Let Alma use your browser" = "讓 Alma 用你的瀏覽器";
-"Add its extension on your computer, once. Alma works in a tab group of its own and leaves your tabs alone." = "在電腦上裝一次就好。Alma 只在自己的分頁群組裡操作，不會動你正在用的分頁。";
+"Let Alma use your browser" = "讓 omalchemy 用你的瀏覽器";
+"Add its extension on your computer, once. Alma works in a tab group of its own and leaves your tabs alone." = "在電腦上裝一次就好。omalchemy 只在自己的分頁群組裡操作，不會動你正在用的分頁。";
 "Your tab" = "你的分頁";
 "your browser" = "你的瀏覽器";
 "Open the extensions page" = "開啟擴充功能頁面";
@@ -1879,11 +1879,11 @@
 "Connected to %@" = "已連線 %@";
 "The browser extension is connected now. Please go on." = "瀏覽器擴充功能已經連上了，請繼續。";
 "Open %@ to go on" = "開啟 %@ 就能繼續";
-"Alma's extension is in it and connects by itself." = "裡面已經裝好 Alma 的擴充功能，開啟後會自動連線。";
+"Alma's extension is in it and connects by itself." = "裡面已經裝好 omalchemy 的擴充功能，開啟後會自動連線。";
 "Add It Again" = "重新安裝";
 "Reload the extension once" = "把擴充功能重新載入一次";
-"Press the reload button on Alma's card. After that it updates by itself." = "點一下 Alma 卡片上的重新載入按鈕，以後它會自動更新。";
-"Open this chat in Alma on your computer: the steps and the folder are there." = "在電腦上開啟 Alma 裡的這個對話，那裡有安裝步驟和要拖的資料夾。";
+"Press the reload button on Alma's card. After that it updates by itself." = "點一下 omalchemy 卡片上的重新載入按鈕，以後它會自動更新。";
+"Open this chat in Alma on your computer: the steps and the folder are there." = "在電腦上開啟 omalchemy 裡的這個對話，那裡有安裝步驟和要拖的資料夾。";
 "Coding agents" = "程式設計代理程式";
 "Not installed" = "未安裝";
 "Update" = "更新";
@@ -1897,7 +1897,7 @@
 "This usually passes. Try again." = "通常重試一次就好。";
 "Not enough disk space" = "磁碟空間不足";
 "Free up some space on the computer, then try again." = "請在電腦上騰出一些空間，然後重試。";
-"Alma couldn't write the files" = "Alma 沒辦法寫入檔案";
+"Alma couldn't write the files" = "omalchemy 沒辦法寫入檔案";
 "A folder on the computer isn't writable." = "電腦上有個資料夾無法寫入。";
 "It took too long" = "花的時間太久了";
 "The connection may be slow. Try again." = "網路可能比較慢，請重試。";
@@ -1924,7 +1924,7 @@
 "Side chats cannot start side chats." = "旁聊裡不能再開旁聊。";
 "Side chats start after the first message." = "傳出第一則訊息後才能開旁聊。";
 "The rest of this side chat couldn't be loaded." = "這個旁聊的其餘內容無法載入。";
-"Update Alma on your computer to use side chats here." = "更新電腦上的 Alma 後才能在這裡使用旁聊。";
+"Update Alma on your computer to use side chats here." = "更新電腦上的 omalchemy 後才能在這裡使用旁聊。";
 
 /* Quota left and usage. */
 "Quota left" = "剩餘額度";

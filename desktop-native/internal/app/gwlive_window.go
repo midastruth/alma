@@ -113,7 +113,7 @@ func (a *App) gwlOpenLiveCoding(code string) {
 	go a.win.Update(func() {
 		s.opening = false
 		opts := mygo.WindowOptions{
-			Title: "Live Coding - Alma", Width: 900, Height: 700, MinWidth: 600, MinHeight: 500,
+			Title: i18n.Brand("Live Coding - Alma"), Width: 900, Height: 700, MinWidth: 600, MinHeight: 500,
 			TitleBarStyle:   mygo.TitleBarHidden,
 			BackgroundColor: "light-dark(#ffffff, #1d1e21)",
 			Content:         ui.View(a.GwlView),

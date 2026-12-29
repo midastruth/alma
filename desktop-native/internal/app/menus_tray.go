@@ -80,7 +80,7 @@ func (a *App) menusTray(show bool) {
 	}
 	style := a.menusTrayStyle()
 	icon, template := menusTrayIcon(runtime.GOOS, style, false)
-	t, err := mygo.NewTray(mygo.TrayOptions{ID: "alma", Icon: icon, IconIsTemplate: template, ToolTip: "Alma"})
+	t, err := mygo.NewTray(mygo.TrayOptions{ID: "alma", Icon: icon, IconIsTemplate: template, ToolTip: i18n.Brand("Alma")})
 	if err != nil {
 		log.Printf("[Tray] %v", err)
 		return
@@ -144,12 +144,12 @@ func (a *App) menusTrayMenu() {
 	s.trayMenu = key
 	rec := i18n.T("tray.activityRecorder", "Activity Recorder")
 	toggle := i18n.T("tray.startRecording", "Start recording")
-	tip := "Alma"
+	tip := i18n.Brand("Alma")
 	if s.recOn {
 		recording := i18n.T("tray.recording", "recording")
 		rec += " • " + recording
 		toggle = i18n.T("tray.stopRecording", "Stop recording")
-		tip = "Alma • " + recording
+		tip = i18n.Brand("Alma • ") + recording
 	}
 	s.tray.SetToolTip(tip)
 	s.tray.SetMenu(mygo.NewMenu(a.menusTrayItems(rec, toggle)))

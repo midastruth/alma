@@ -8,9 +8,9 @@
 "Turn on in Android Settings" = "在 Android 設定中開啟";
 "Up to date" = "已是最新版本";
 "Update to %@" = "更新到 %@";
-"Alma %@ is available" = "Alma %@ 可以更新了";
-"Alma %@ is ready · Restart" = "Alma %@ 已就緒 · 重啟";
-"Alma updated to %@" = "Alma 已更新到 %@";
+"Alma %@ is available" = "omalchemy %@ 可以更新了";
+"Alma %@ is ready · Restart" = "omalchemy %@ 已就緒 · 重啟";
+"Alma updated to %@" = "omalchemy 已更新到 %@";
 "Couldn't open the installer. Download the update instead." = "無法開啟安裝程式，請改為下載更新。";
 "Switch between your devices in Settings." = "可在設定中切換裝置。";
 
@@ -23,22 +23,22 @@
 "Pause voice message" = "暫停語音訊息";
 "Your phone's own recognizer, in its language. Nothing to set up." = "使用手機自帶的辨識器和它的語言，無需設定。";
 "Frees %@. Voice input switches back to System until you download it again." = "釋放 %@。重新下載前，語音輸入會改回系統辨識。";
-"No speech recognizer on this phone. SenseVoice is downloading for Alma's engine." = "手機沒有系統語音辨識，正在為 Alma 下載 SenseVoice。";
-"No speech recognizer on this phone. Pick Alma in Settings → Voice Input." = "手機沒有系統語音辨識，請在 設定 → 語音輸入 中選 Alma。";
+"No speech recognizer on this phone. SenseVoice is downloading for Alma's engine." = "手機沒有系統語音辨識，正在為 omalchemy 下載 SenseVoice。";
+"No speech recognizer on this phone. Pick Alma in Settings → Voice Input." = "手機沒有系統語音辨識，請在 設定 → 語音輸入 中選 omalchemy。";
 
 /* Personal */
 "Your computer is offline" = "你的電腦已離線";
 "1 routine." = "1 個例行任務。";
 "%@ routines." = "%@ 個例行任務。";
-"Alma tells you in the chat when one is done." = "完成後 Alma 會在對話裡告訴你。";
-"Alma has a question" = "Alma 有個問題";
-"Alma has a question for you" = "Alma 有個問題想問你";
+"Alma tells you in the chat when one is done." = "完成後 omalchemy 會在對話裡告訴你。";
+"Alma has a question" = "omalchemy 有個問題";
+"Alma has a question for you" = "omalchemy 有個問題想問你";
 "%@ days" = "%@ 天";
 "%@ hours" = "%@ 小時";
 "%@ min" = "%@ 分鐘";
 
 /* Screen */
-"Alma's screen helper on the computer stopped. Try again to restart it." = "電腦上的 Alma 螢幕助手已停止，重試即可重啟它。";
+"Alma's screen helper on the computer stopped. Try again to restart it." = "電腦上的 omalchemy 螢幕助手已停止，重試即可重啟它。";
 "The computer took too long to send its screen." = "電腦傳送螢幕畫面逾時。";
 "Mouse mode: switch to touch" = "滑鼠模式：切換到觸控";
 "Touch mode: switch to mouse" = "觸控模式：切換到滑鼠";
@@ -148,17 +148,17 @@
 "Couldn't forget the chats" = "無法忘記這些對話";
 "Forget All" = "全部忘記";
 "Not everything was read, so some chats may be missing." = "沒有全部讀完，可能還有對話沒找出來。";
-"Only names were searched. Update Alma on that computer to search what was said." = "只搜尋了名稱。要搜尋對話內容，請先更新那台電腦上的 Alma。";
+"Only names were searched. Update Alma on that computer to search what was said." = "只搜尋了名稱。要搜尋對話內容，請先更新那台電腦上的 omalchemy。";
 "Only names were searched: the computer didn't answer." = "只搜尋了名稱：電腦沒有回應。";
 "Forget %lld archived chats?" = "忘記這 %lld 個已封存的對話？";
 "Their sessions stay on the computer." = "它們的工作階段仍保留在電腦上。";
 "Couldn't archive the chat" = "無法封存對話";
-"Update Alma on your computer to archive chats." = "更新電腦上的 Alma 後才能封存對話。";
+"Update Alma on your computer to archive chats." = "更新電腦上的 omalchemy 後才能封存對話。";
 "Lost touch with the computer." = "與電腦失去了聯絡。";
 
 /* Today's "Needs you" section: the boards' badge keeps "Needs you" = "需要你". */
 "Needs you (Today)" = "需要你處理";
-"Update Alma on your computer" = "請更新電腦上的 Alma";
+"Update Alma on your computer" = "請更新電腦上的 omalchemy";
 /* Today's head, its parts of the day, and a failed run said in the reader's words (same phrases as iOS's Localizable.strings). */
 "%lld waiting on you" = "%lld 件等你處理";
 "%lld done" = "%lld 條結果";
@@ -177,7 +177,7 @@
 /* Recently Deleted: deleted chats kept on the computer for 30 days, to restore or delete for good (threads/RecentlyDeleted.kt). Same phrases as iOS's Localizable.strings. */
 "Recently Deleted" = "最近刪除";
 "No Recently Deleted Chats" = "沒有最近刪除的對話";
-"Update Alma on the computer to keep deleted chats for 30 days." = "在電腦上更新 Alma 後，刪除的對話會保留 30 天。";
+"Update Alma on the computer to keep deleted chats for 30 days." = "在電腦上更新 omalchemy 後，刪除的對話會保留 30 天。";
 "Couldn't Load Recently Deleted" = "無法載入最近刪除";
 "1 day left" = "剩餘 1 天";
 "%lld days left" = "剩餘 %lld 天";
@@ -239,7 +239,7 @@
 "Rewound the conversation and the code. Your message is back in the box." = "已退回對話和程式碼，你的訊息已放回輸入框。";
 "Rewound the conversation. Your message is back in the box." = "已退回對話，你的訊息已放回輸入框。";
 "The code is back as it was. %lld files changed." = "程式碼已恢復原樣，%lld 個檔案有變化。";
-"Update Alma on that computer to rewind its chats." = "請更新那台電腦上的 Alma，才能退回它的對話。";
+"Update Alma on that computer to rewind its chats." = "請更新那台電腦上的 omalchemy，才能退回它的對話。";
 "The agent is working. Stop it, then rewind." = "Agent 正在工作，先停止它再退回。";
 "There's no snapshot of the code from then." = "沒有那個時候的程式碼快照。";
 "That message isn't in the chat any more." = "這則訊息已經不在對話裡了。";
@@ -322,7 +322,7 @@
 "to Codex" = "給 Codex";
 
 /* Safe mode (LaunchGuard) */
-"Alma didn't finish opening the last two times, so it opened on the chat list without restoring the last page. Updating Alma usually fixes this." = "Alma 最近兩次都沒能正常開啟，所以這次直接開啟對話列表，沒有恢復上次的頁面。更新 Alma 通常可以解決。";
+"Alma didn't finish opening the last two times, so it opened on the chat list without restoring the last page. Updating Alma usually fixes this." = "omalchemy 最近兩次都沒能正常開啟，所以這次直接開啟對話列表，沒有恢復上次的頁面。更新 omalchemy 通常可以解決。";
 "Share Crash Report" = "分享當機報告";
 
 /* The composer's tools row (Discord: Alex) */
@@ -343,8 +343,8 @@
 "More folders" = "更多資料夾";
 "Folders…" = "資料夾…";
 "Add folder" = "新增資料夾";
-"Update Alma on your computer to give a project more folders." = "請在電腦上更新 Alma，才能給專案新增更多資料夾。";
-"Update Alma on that computer to give a workspace more folders." = "請在那台電腦上更新 Alma，才能給工作區新增更多資料夾。";
+"Update Alma on your computer to give a project more folders." = "請在電腦上更新 omalchemy，才能給專案新增更多資料夾。";
+"Update Alma on that computer to give a workspace more folders." = "請在那台電腦上更新 omalchemy，才能給工作區新增更多資料夾。";
 "That computer isn't answering." = "那台電腦沒有回應。";
 
 /* The terminal text size: the agent screen's menu and Settings → Terminal (X: @Orz_C). */
@@ -381,8 +381,8 @@
 "Immediately" = "立即";
 "Every %lld min" = "每 %lld 分鐘";
 "The phone's speech service can't use the microphone." = "手機自帶的語音辨識服務用不了麥克風。";
-"The phone's speech service can't use the microphone. SenseVoice is downloading for Alma's engine." = "手機自帶的語音辨識服務用不了麥克風，正在為 Alma 引擎下載 SenseVoice，下好後就能直接用。";
-"The phone's speech service can't use the microphone. Pick Alma in Settings → Voice Input." = "手機自帶的語音辨識服務用不了麥克風，請在 設定 → 語音輸入 裡改選 Alma 引擎。";
+"The phone's speech service can't use the microphone. SenseVoice is downloading for Alma's engine." = "手機自帶的語音辨識服務用不了麥克風，正在為 omalchemy 引擎下載 SenseVoice，下好後就能直接用。";
+"The phone's speech service can't use the microphone. Pick Alma in Settings → Voice Input." = "手機自帶的語音辨識服務用不了麥克風，請在 設定 → 語音輸入 裡改選 omalchemy 引擎。";
 "Open in Browser" = "在瀏覽器中開啟";
 "Ultra" = "極高";
 "Couldn't open the chat" = "無法開啟對話";
@@ -400,10 +400,10 @@
 
 /* Custom App Icon (app/AppIconManager.kt, settings/AppIconSettings.kt) */
 "Classic line art with themed icon support" = "經典線稿，支援桌布取色主題圖示";
-"Changes Alma's icon on your Home Screen and in the app. Your launcher may take a moment to update." = "更改主螢幕和應用程式內的 Alma 圖示，桌面可能需要片刻才會重新整理。";
+"Changes Alma's icon on your Home Screen and in the app. Your launcher may take a moment to update." = "更改主螢幕和應用程式內的 omalchemy 圖示，桌面可能需要片刻才會重新整理。";
 
 /* Herdr scheduled send (agents/AgentsModel.kt) */
-"This computer's Alma can't schedule sends yet. Update it first." = "這台電腦上的 Alma 還不支援排程傳送，請先更新。";
+"This computer's Alma can't schedule sends yet. Update it first." = "這台電腦上的 omalchemy 還不支援排程傳送，請先更新。";
 
 /* Multi-bot personal agents & collaborative rooms (Android-only phrasing, personal/BotsViews.kt) */
 "+ Task" = "+ 任務";
@@ -433,7 +433,7 @@
 "Past Chats" = "過往對話";
 "Couldn't start a new chat" = "無法開始新對話";
 "Start over with this bot in a new chat; this one is archived" = "和這個機器人開始一段新對話，目前這段封存";
-"Update Alma on your computer to start a new chat with a bot." = "更新電腦上的 Alma 後才能和機器人開始新對話。";
+"Update Alma on your computer to start a new chat with a bot." = "更新電腦上的 omalchemy 後才能和機器人開始新對話。";
 /* X: @iamforu_ — Settings → Providers */
 "Providers" = "供應商";
 "Add provider" = "新增供應商";
@@ -490,8 +490,8 @@
 "Couldn't load the note." = "無法載入筆記。";
 "Nothing written that day." = "那天沒有記錄。";
 "Things this bot should always remember." = "這個機器人應當一直記住的事。";
-"Update Alma on your computer to give this bot routines." = "請在電腦上更新 Alma，以便為這個機器人設定例行任務。";
-"Update Alma on your computer to see this bot's memory." = "請在電腦上更新 Alma，以便檢視這個機器人的記憶。";
+"Update Alma on your computer to give this bot routines." = "請在電腦上更新 omalchemy，以便為這個機器人設定例行任務。";
+"Update Alma on your computer to see this bot's memory." = "請在電腦上更新 omalchemy，以便檢視這個機器人的記憶。";
 "Weekdays %@" = "工作日 %@";
 "Couldn't load memory." = "無法載入記憶。";
 "A few times a day %@ looks around and texts you when something is worth saying." = "%@ 每天會看幾次，有值得說的事就給你發訊息。";

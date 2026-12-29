@@ -19,11 +19,13 @@ import (
 
 	"github.com/yetone/alma/desktop-native/internal/app"
 	"github.com/yetone/alma/desktop-native/internal/herdr"
+	"github.com/yetone/alma/desktop-native/internal/i18n"
 	"github.com/yetone/alma/desktop-native/internal/nupdate"
 	"github.com/yetone/alma/desktop-native/internal/sidecar"
 )
 
 func main() {
+	i18n.Name = "omalchemy"    // i18n/brand.go
 	app.LaunchMark("main")     // launch_trace.go: ALMA_LAUNCH_TRACE only
 	nupdate.KeepInheritedFDs() // nupdate/sl1_inherited_fds_linux.go: an AppImage runtime's keepalive pipe stays out of every child
 	if exe, err := os.Executable(); err == nil {
@@ -69,7 +71,7 @@ func main() {
 		app.N1ProbeWindowRadius()             // n1_wincorners.go: the system's corners on macOS 26+
 		app.N1LaunchCorners(launchSettings()) // n1_wincorners.go: or the large ones the user keeps
 		opts := mygo.WindowOptions{
-			Title:                "Alma",
+			Title:                i18n.Brand("Alma"),
 			Width:                1200,
 			Height:               800,
 			MinWidth:             500, // a third of the screen in Split View; the sidebar steps aside (sidebar_narrow.go)

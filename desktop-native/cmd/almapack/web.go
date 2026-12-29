@@ -155,7 +155,7 @@ func webPage(wasm, loader string, files map[string]string) string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <title>Alma</title>
+    <title>omalchemy</title>
     <link rel="icon" type="image/png" href="icon-192.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -163,7 +163,7 @@ func webPage(wasm, loader string, files map[string]string) string {
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#282c34" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Alma" />
+    <meta name="apple-mobile-web-app-title" content="omalchemy" />
     <style>
       html { -webkit-tap-highlight-color: transparent; }
       html, body { margin: 0; height: 100%%; overflow: hidden; overscroll-behavior: none; background: light-dark(#ffffff, #282c34); }

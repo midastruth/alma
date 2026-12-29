@@ -75,58 +75,58 @@ func (a *App) a2Downloaded(ok bool) bool {
 func a2ReadyCopy(lang, version string) (title, body string) {
 	switch l := strings.ToLower(lang); {
 	case i18n.Traditional(l):
-		return "Alma v" + version + " 已下載完成", "重新啟動 Alma 即可完成更新。"
+		return i18n.Brand("Alma v") + version + " 已下載完成", i18n.Brand("重新啟動 Alma 即可完成更新。")
 	case strings.HasPrefix(l, "zh"):
-		return "Alma v" + version + " 已下载好", "重启 Alma 即可完成更新。"
+		return i18n.Brand("Alma v") + version + " 已下载好", i18n.Brand("重启 Alma 即可完成更新。")
 	case strings.HasPrefix(l, "ja"):
-		return "Alma v" + version + " のダウンロードが完了しました", "Alma を再起動すると更新が完了します。"
+		return i18n.Brand("Alma v") + version + " のダウンロードが完了しました", i18n.Brand("Alma を再起動すると更新が完了します。")
 	case strings.HasPrefix(l, "ko"):
-		return "Alma v" + version + " 버전이 준비됐어요", "Alma를 재시작하면 업데이트가 끝나요."
+		return i18n.Brand("Alma v") + version + " 버전이 준비됐어요", i18n.Brand("Alma를 재시작하면 업데이트가 끝나요.")
 	case strings.HasPrefix(l, "vi"):
-		return "Đã tải xong Alma v" + version, "Khởi động lại Alma để hoàn tất cập nhật."
+		return i18n.Brand("Đã tải xong Alma v") + version, i18n.Brand("Khởi động lại Alma để hoàn tất cập nhật.")
 	}
-	return "Alma v" + version + " is ready", "Restart Alma to finish updating."
+	return i18n.Brand("Alma v") + version + " is ready", i18n.Brand("Restart Alma to finish updating.")
 }
 
 // a2SilentCopy is announceSilentInstall's copy.
 func a2SilentCopy(lang, version string) (title, body string) {
 	switch l := strings.ToLower(lang); {
 	case i18n.Traditional(l):
-		title = "Alma 正在更新"
+		title = i18n.Brand("Alma 正在更新")
 		if version != "" {
-			title = "Alma 正在更新到 v" + version
+			title = i18n.Brand("Alma 正在更新到 v") + version
 		}
 		return title, "正在背景安裝，視窗會消失幾秒鐘，安裝完成後會自動重新開啟。"
 	case strings.HasPrefix(l, "zh"):
-		title = "Alma 正在更新"
+		title = i18n.Brand("Alma 正在更新")
 		if version != "" {
-			title = "Alma 正在更新到 v" + version
+			title = i18n.Brand("Alma 正在更新到 v") + version
 		}
 		return title, "正在后台安装，窗口会消失几秒钟，装好后自动重新打开。"
 	case strings.HasPrefix(l, "ja"):
-		title = "Alma を更新中"
+		title = i18n.Brand("Alma を更新中")
 		if version != "" {
-			title = "Alma を v" + version + " に更新中"
+			title = i18n.Brand("Alma を v") + version + " に更新中"
 		}
 		return title, "バックグラウンドでインストールしています。数秒間ウィンドウが消え、完了後に自動で再起動します。"
 	case strings.HasPrefix(l, "ko"):
-		title = "Alma 업데이트 중"
+		title = i18n.Brand("Alma 업데이트 중")
 		if version != "" {
-			title = "Alma를 v" + version + " 버전으로 업데이트하는 중"
+			title = i18n.Brand("Alma를 v") + version + " 버전으로 업데이트하는 중"
 		}
-		return title, "백그라운드에서 설치하고 있어요. 창이 몇 초 동안 사라졌다가 Alma가 자동으로 다시 열려요."
+		return title, i18n.Brand("백그라운드에서 설치하고 있어요. 창이 몇 초 동안 사라졌다가 Alma가 자동으로 다시 열려요.")
 	case strings.HasPrefix(l, "vi"):
-		title = "Alma đang cập nhật"
+		title = i18n.Brand("Alma đang cập nhật")
 		if version != "" {
-			title = "Alma đang cập nhật lên v" + version
+			title = i18n.Brand("Alma đang cập nhật lên v") + version
 		}
-		return title, "Đang cài đặt ở chế độ nền — cửa sổ sẽ biến mất vài giây và Alma sẽ tự mở lại."
+		return title, i18n.Brand("Đang cài đặt ở chế độ nền — cửa sổ sẽ biến mất vài giây và Alma sẽ tự mở lại.")
 	}
-	title = "Alma is updating"
+	title = i18n.Brand("Alma is updating")
 	if version != "" {
-		title = "Alma is updating to v" + version
+		title = i18n.Brand("Alma is updating to v") + version
 	}
-	return title, "Installing in the background — the window disappears for a few seconds and Alma reopens by itself."
+	return title, i18n.Brand("Installing in the background — the window disappears for a few seconds and Alma reopens by itself.")
 }
 
 func (a *App) a2AnnounceReady(version string) {

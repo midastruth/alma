@@ -75,7 +75,7 @@ class L10nTest {
         assertEquals("协作房间", t.lookup("Collaborative Bot Rooms"))
         assertEquals("被 @ 时回复", t.lookup("On @mention"))
         assertEquals("2 个机器人 · 1 个房间", t.lookup("2 bots · 1 rooms"))
-        assertEquals("Alma 正在回复…", t.lookup("Alma is replying…"))
+        assertEquals("omalchemy 正在回复…", t.lookup("Alma is replying…"))
         assertEquals("Designer 正在思考", t.lookup("Designer is thinking"))
         assertEquals("Designer 和 Product Manager 正在思考", t.lookup("Designer and Product Manager are thinking"))
         assertEquals("Designer 和其他 3 位正在思考", t.lookup("Designer and 3 more are thinking"))

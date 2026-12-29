@@ -570,7 +570,7 @@ func lgRole(r string) string {
 func lgAgent(ag string) string {
 	switch ag {
 	case "alma":
-		return "Alma"
+		return i18n.Brand("Alma")
 	case "claude":
 		return "Claude Code"
 	case "codex":

@@ -621,7 +621,7 @@ func cvTeamTextOf(m *api.CVTeamMessage) string {
 
 func cvTeamAuthorOf(m *api.CVTeamMessage) string {
 	if m.Role == "assistant" {
-		return "Alma"
+		return i18n.Brand("Alma")
 	}
 	if au := m.Metadata.TeamAuthor; au != nil {
 		return teamShownName(au.MemberID, au.Name)
@@ -1701,7 +1701,7 @@ func (a *App) cvTeamEmpty(c *ui.Context, p *theme.Palette, st *cvTeamState) {
 		second = "Nobody has joined yet — copy an invite link from the members panel."
 	default:
 		first = "This is the start of #" + name + "."
-		second = "Say @alma to bring the team’s Alma in."
+		second = i18n.Brand("Say @alma to bring the team’s Alma in.")
 		if st.almaSilenced() {
 			second = "Everyone in the team sees what is posted here."
 		}
@@ -2047,11 +2047,11 @@ func (a *App) cvTeamSend(st *cvTeamState) {
 			}
 			switch r.Reason {
 			case "rate_member":
-				st.quiet = "Alma stayed quiet — you have used this hour’s answers."
+				st.quiet = i18n.Brand("Alma stayed quiet — you have used this hour’s answers.")
 			case "rate_channel":
-				st.quiet = "Alma stayed quiet — this channel has used this hour’s answers."
+				st.quiet = i18n.Brand("Alma stayed quiet — this channel has used this hour’s answers.")
 			case "silent":
-				st.quiet = "Alma stayed quiet — the organizer set it to silent."
+				st.quiet = i18n.Brand("Alma stayed quiet — the organizer set it to silent.")
 			default:
 				st.quiet = ""
 			}
