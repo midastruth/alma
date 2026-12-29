@@ -66,6 +66,8 @@ final class AppModel {
     private(set) var pendingApprovals: [PendingApproval] = []
     /// What Alma's own chats may do without asking.
     let toolModes = ToolModes()
+    /// Answers begun and not sent yet, by question.
+    @ObservationIgnored private var questionDrafts: [String: [QuestionAnswer]] = [:]
     /// One refresh of each pending list in flight at a time: a trigger that
     /// lands meanwhile asks for one more round, and the `show` / `resolved`
     /// frames that arrive meanwhile are kept to replay over the fetched
@@ -2632,6 +2634,33 @@ final class AppModel {
         pendingQuestions.filter { $0.threadId == threadId }
     }
 
+    /// What the chat `threadId` shows over its composer to answer: all it
+    /// waits on, and in the `personal` chat what Alma's background runs ask.
+    func composerQuestions(threadId: String, personal: Bool) -> [PendingQuestion] {
+        composerAsks(pendingQuestions, threadId: threadId, personal: personal)
+    }
+
+    private func composerAsks<T: AsksInChat>(_ all: [T], threadId: String, personal: Bool) -> [T] {
+        guard !all.isEmpty else { return [] }
+        guard personal else { return ComposerApprovals.waiting(all, threadId: threadId) }
+        let runThreads = personalRuns.byThread
+        return ComposerApprovals.waiting(all, threadId: threadId) { t in
+            runThreads[t] != nil || threads.contains { $0.id == t && $0.isBackgroundRun }
+        }
+    }
+
+    /// The answers begun for a question, one for each it asks.
+    func questionDraft(_ q: PendingQuestion) -> [QuestionAnswer] {
+        if let kept = questionDrafts[q.requestId], kept.count == q.questions.count { return kept }
+        return q.questions.map { _ in QuestionAnswer() }
+    }
+
+    /// Kept until the question is over: leaving the chat, a lost link or a
+    /// send that failed takes nothing away.
+    func keepQuestionDraft(_ answers: [QuestionAnswer], for requestId: String) {
+        questionDrafts[requestId] = answers.contains(where: \.isAnswered) ? answers : nil
+    }
+
     private func handleQuestion(_ e: HandoffEvent) {
         switch e {
         case .connected:
@@ -2643,6 +2672,7 @@ final class AppModel {
         case .resolved(let rid):
             if refreshingQuestions { questionEventsDuringRefresh.append(e) }
             pendingQuestions.removeAll { $0.requestId == rid }
+            questionDrafts[rid] = nil
         case .mode:
             break
         }
@@ -2694,6 +2724,8 @@ final class AppModel {
                 questionEventsDuringRefresh = []
                 for e in events { applyQuestionEvent(e, to: &next) }
                 pendingQuestions = next
+                let waiting = Set(next.map(\.requestId))
+                questionDrafts = questionDrafts.filter { waiting.contains($0.key) }
             }
             if self.api == nil { return }
         } while questionsRefreshAgain
@@ -2729,12 +2761,7 @@ final class AppModel {
     /// all it waits on, and in the `personal` chat what Alma's background
     /// runs wait on too (Discord: fan).
     func composerApprovals(threadId: String, personal: Bool) -> [PendingApproval] {
-        guard !pendingApprovals.isEmpty else { return [] }
-        guard personal else { return ComposerApprovals.waiting(pendingApprovals, threadId: threadId) }
-        let runThreads = personalRuns.byThread
-        return ComposerApprovals.waiting(pendingApprovals, threadId: threadId) { t in
-            runThreads[t] != nil || threads.contains { $0.id == t && $0.isBackgroundRun }
-        }
+        composerAsks(pendingApprovals, threadId: threadId, personal: personal)
     }
 
     private func handleApproval(_ e: HandoffEvent) {

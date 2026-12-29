@@ -3604,7 +3604,7 @@ extension EnvironmentValues {
 
 /// The prompt card's parts that scroll past the room: 1, what it is
 /// about, gives way first; 2, the choices, after it.
-private struct PromptCardScrolls: LayoutValueKey {
+struct PromptCardScrolls: LayoutValueKey {
     static let defaultValue = 0
 }
 
@@ -3615,9 +3615,11 @@ private struct PromptCardScrolls: LayoutValueKey {
 /// under 132pt). A question with more choices than fit grew past the top
 /// of the screen, its first choices out of reach (Discord: Sam). One
 /// pass, nothing measured after the fact.
-private struct PromptCardLayout: Layout {
+struct PromptCardLayout: Layout {
     var spacing: CGFloat
     var room: CGFloat?
+    /// The choices' least height.
+    var least: CGFloat = 132
 
     private func heights(_ width: CGFloat?, _ subviews: Subviews) -> [CGFloat] {
         let ideal = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
@@ -3633,7 +3635,7 @@ private struct PromptCardLayout: Layout {
             out[i] = min(ideal[i], max(min(ideal[i], 120), left - (choices.map { ideal[$0] } ?? 0)))
         }
         if let i = choices {
-            out[i] = min(ideal[i], max(min(ideal[i], 132), left - (about.map { out[$0] } ?? 0)))
+            out[i] = min(ideal[i], max(min(ideal[i], least), left - (about.map { out[$0] } ?? 0)))
         }
         return out
     }
