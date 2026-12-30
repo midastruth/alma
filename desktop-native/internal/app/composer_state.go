@@ -17,7 +17,6 @@ import (
 	"github.com/yetone/alma/desktop-native/internal/api"
 	"github.com/yetone/alma/desktop-native/internal/i18n"
 	"github.com/yetone/alma/desktop-native/internal/lazyre"
-	"github.com/yetone/alma/desktop-native/internal/ledger"
 	"github.com/yetone/alma/desktop-native/internal/sidecar"
 )
 
@@ -149,7 +148,7 @@ type cmpState struct {
 
 	// composer_perm.go: the permission mode's card, the mode picked for the
 	// next new chat, and which chats this server was asked about (true while
-	// their More menu is open)
+	// their + menu is open)
 	permP         cmpHover
 	permSkipClick bool
 	permPending   string
@@ -166,7 +165,7 @@ type cmpState struct {
 	capsRefresh bool
 	mcpTools    []api.CmpMCPTool
 
-	// composer_more.go: the toolbar's More menu, a trigger click to
+	// composer_more.go: the toolbar's + menu, a trigger click to
 	// swallow after an outside press closed it, and Tools & Skills opened
 	// from it (anchored to More, no hover trigger, until it closes)
 	moreP         cmpHover
@@ -1186,7 +1185,7 @@ func (a *App) cmpSend(key, typ, text string, atts []*cmpAtt, onErr func(error)) 
 		return
 	}
 	ts := a.state(key)
-	oid := ledger.OptimisticID(strconv.FormatInt(nowMs(), 10))
+	oid := nextOptimisticID()
 	depth := 0
 	if ts.data != nil {
 		depth = len(ts.data.Messages)
