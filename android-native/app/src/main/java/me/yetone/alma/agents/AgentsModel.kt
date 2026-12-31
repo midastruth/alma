@@ -1475,31 +1475,39 @@ class AgentsModel(val backend: Backend, private val scope: CoroutineScope, val c
     /** The data: URL each logo was decoded from, so an unchanged answer decodes nothing. */
     private var iconURLs: Map<String, String> = emptyMap()
 
-    /** Every five minutes while connected (a logo rarely changes), and at
-     *  once when a workspace or pane opens in a folder not asked about yet. */
-    private suspend fun pollIcons() {
+    /** Every five minutes while connected (a logo rarely changes), at once
+     *  when a workspace or pane opens in a folder not asked about yet, and
+     *  soon again after a failure. */
+    internal suspend fun pollIcons() {
         var folders: Set<String> = emptySet()
+        var fails = 0
         fun iconFolders(): Set<String> =
             (snapshot.workspaces.mapNotNull { it.folder } + snapshot.panes.mapNotNull { it.cwd }).toSet()
         while (coroutineContext.isActive) {
             if (available == true && connected && herdrOnline) {
                 folders = iconFolders()
-                if (!loadIcons()) return
+                // No list yet (herdr just back): the answer would name no
+                // logo and take the ones shown away.
+                if (folders.isNotEmpty()) {
+                    when (loadIcons()) {
+                        is IconAsk.Answered -> fails = 0
+                        IconAsk.Failed -> fails += 1
+                        IconAsk.NoRoute -> return
+                    }
+                }
             }
-            for (i in 0 until 150) {
+            for (i in 0 until IconAsk.steps(fails)) {
                 delay(2_000)
                 if (connected && !folders.containsAll(iconFolders())) break
             }
         }
     }
 
-    /** False when the computer's Alma doesn't know the route. */
-    private suspend fun loadIcons(): Boolean {
-        val r = try { backend.get("/api/herdr/workspace-icons") } catch (e: CancellationException) { throw e } catch (_: Throwable) { null } ?: return true
-        val map = r.json?.get("icons")?.obj
-        if (!r.isOK || map == null) return !(r.status == 404 || (r.isOK && r.json?.get("icons") == null))
-        val urls = map.mapNotNull { (k, v) -> v.string?.let { k to it } }.toMap()
-        if (urls == iconURLs) return true
+    private suspend fun loadIcons(): IconAsk {
+        val r = try { backend.get("/api/herdr/workspace-icons") } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
+        val ask = IconAsk.of(r)
+        val urls = (ask as? IconAsk.Answered)?.urls ?: return ask
+        if (urls == iconURLs) return ask
         val old = workspaceIcons
         val next = withContext(Dispatchers.Default) {
             urls.mapNotNull { (ws, url) ->
@@ -1509,7 +1517,7 @@ class AgentsModel(val backend: Backend, private val scope: CoroutineScope, val c
         }
         iconURLs = urls
         workspaceIcons = next
-        return true
+        return ask
     }
 
     // Goals and loops
@@ -2168,6 +2176,8 @@ class AgentsModel(val backend: Backend, private val scope: CoroutineScope, val c
     var archive by mutableStateOf<HerdrArchive?>(null); private set
     /** The archived page is on screen: a change on the computer reloads it. */
     var archiveShown = false
+
+    internal fun devArchived(n: Int) { archivedCount = n }
 
     private fun takeArchivedCount(n: Int) {
         archivedCount = n
@@ -3131,26 +3141,32 @@ class AgentChatModel(val paneID: String, private val cache: AgentCache? = null) 
         listed = list
     }
 
-    suspend fun loadOlder(backend: Backend, limit: Int = 60) {
-        if (!hasOlder || loadingOlder) return
+    /** The page before the first item held. False when it didn't come: one is
+     *  on its way already, the link or the computer failed, or the pane moved
+     *  to another session meanwhile. */
+    suspend fun loadOlder(backend: Backend, limit: Int = 60): Boolean {
+        if (!hasOlder || loadingOlder) return false
         loadingOlder = true
         val asked = generation
         try {
             val r = try { backend.get(chatPath(before = start, limit = limit)) } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
-            val page = r?.read { HerdrChatPage.from(it?.get("page")) } ?: return
+            val page = r?.read { HerdrChatPage.from(it?.get("page")) } ?: return false
             // The pane moved to another session meanwhile: this page is the old one's.
-            if (asked != generation) return
+            if (asked != generation) return false
             // Each id once: a row twice in a lazy list's keys crashes it, and
             // a page can overlap what is already here.
             val seen = HashSet(index.keys)
             val fresh = page.items.filter { seen.add(it.id) }
+            // Nothing new on it is still a page, if there is less left before it.
+            val further = page.start < start
             start = page.start
-            if (fresh.isEmpty()) return
+            if (fresh.isEmpty()) return further
             replace(fresh + all)
             olderCount += fresh.size
             if (!hasServerTodos && todos.isEmpty()) {
                 AgentPlan.extract(fresh)?.let { todos = it }
             }
+            return true
         } finally {
             loadingOlder = false
         }

@@ -55,6 +55,7 @@ type hdtRemoteState struct {
 	clip     string
 	clipNew  bool
 	pasteReq bool
+	files    *hdtFiles
 	focusReq bool
 	wasLive  bool
 	focused  bool
@@ -92,18 +93,29 @@ func (a *App) hdtRemoteFor(pane *hdtPane) *hdtRemoteState {
 	want, disp := s.remoteWin[pane.HostID], s.remoteDisplay[pane.HostID]
 	if st == nil || st.backend != pane.Backend || st.window != want || st.display != disp {
 		var stats bool
+		files := &hdtFiles{}
 		if st != nil {
 			stats = st.stats.on
+			if st.backend == pane.Backend {
+				files = st.files
+			} else {
+				st.files.stop()
+			}
 			st.live.Close()
 		} else {
 			stats = artPrefBool(hdtRemoteStatsPref, false)
 		}
 		q := hdtRemoteQualityID()
-		st = &hdtRemoteState{backend: pane.Backend, window: want, display: disp, quality: q, self: !pane.Remote}
+		st = &hdtRemoteState{backend: pane.Backend, window: want, display: disp, quality: q, self: !pane.Remote, files: files}
 		st.stats.on = stats
+		onFiles := func(o herdr.ClipOffer) { a.update(func() { a.hdtFilesOffered(st, o) }) }
+		if webBuild { // a browser's clipboard holds no files of ours
+			onFiles = nil
+		}
 		st.live = herdr.NewScreenLiveOn(pane.Backend, want, disp, hdtRemoteQuality(q), func() { a.hdtPictureCame(&st.pic, st.said) }, func(text string) {
 			a.update(func() { st.clip, st.clipNew = text, true })
-		})
+		}, onFiles)
+		files.live = st.live
 		if !st.self {
 			st.live.WantPrivacy(artPrefBool(hdtRemotePrivacyPref+pane.HostID, false))
 		}
@@ -171,6 +183,7 @@ func (a *App) hdtCloseRemote(hostID string) {
 		a.hdtSetFull(hostID, false) // the window comes back with it
 	}
 	if st := s.remotes[hostID]; st != nil {
+		st.files.stop()
 		st.live.Close()
 		delete(s.remotes, hostID)
 	}
@@ -294,6 +307,28 @@ func hdtRemoteKeyName(e herdr.KeyPress) string {
 	return strings.Join(append(mods, key), "+")
 }
 
+// hdtRemoteHeader builds the 39px header row for Remote Screen and Remote
+// Browser views. Under main's topBar, it lifts into the top strip on the
+// traffic lights' line (chromeMid) just like hdcHeader, reclaiming the
+// otherwise empty titlebar strip above the screen.
+func (a *App) hdtRemoteHeader(c *ui.Context, p *theme.Palette) ui.Element {
+	padStart, padEnd := float32(14), float32(18)
+	head := ui.Row(c.Key("hdt-remote-head")).Height(39).Shrink(0).AlignItems(ui.Center).Gap(6.5)
+	if a.cv.barStart > 0 && sbNavInCluster() {
+		padStart = max(a.cv.barStart, 14)
+		// The right-hand dock only renders while artOwner is non-empty, so on
+		// the screen route Windows/Linux window controls stay in the main
+		// pane's top-right corner even if a previous chat left artS().open on.
+		if a.artS().open && a.artOwner() != "" {
+			padEnd = 18
+		} else {
+			padEnd = a.gwmChromeRightPadding(p.Dark) + 18
+		}
+		head.Margin(-topBarH+chromeMid-39/2, 0, 0, 0).DragWindow()
+	}
+	return head.PaddingStart(padStart).PaddingEnd(padEnd)
+}
+
 // hdtRemoteScreen is the remote screen page: a header with the way back,
 // and the screen fitted below it.
 func (a *App) hdtRemoteScreen(c *ui.Context, p *theme.Palette, pane *hdtPane, onBack func()) {
@@ -330,7 +365,7 @@ func (a *App) hdtRemoteScreen(c *ui.Context, p *theme.Palette, pane *hdtPane, on
 
 	ui.Column(c).Fill().MinHeight(0).Children(func() {
 		// The header.
-		ui.Row(c).Height(39).Shrink(0).AlignItems(ui.Center).Gap(6.5).Padding(0, 18, 0, 14).Children(func() {
+		a.hdtRemoteHeader(c, p).Children(func() {
 			back := hdtGhost(c, hdtIconChevronLeft, 26, 13, radiusMd, p.MutedForeground, p.Foreground, p.Muted, i18n.T("common.back", "Back"), false)
 			if back.Clicked() && onBack != nil {
 				onBack()
@@ -489,12 +524,15 @@ func (a *App) hdtRemoteTick(c *ui.Context, pane *hdtPane) (*hdtRemoteState, herd
 	}
 	if st.pasteReq {
 		st.pasteReq = false
-		if t := c.ReadClipboard(); t != "" {
+		if a.hdtSendFiles(st, hdtClipPaths(c), true) {
+			// a copied file has its name as text too
+		} else if t := c.ReadClipboard(); t != "" {
 			st.live.Clipboard(t, true)
 		} else {
 			st.live.Key("cmd+v")
 		}
 	}
+	a.hdtFilesTick(c, st)
 	ready := ls.Phase == herdr.ScreenLivePhase
 	if ready && !st.wasLive {
 		st.focusReq = true // typing goes there as soon as it shows
@@ -508,7 +546,7 @@ func (a *App) hdtRemoteTick(c *ui.Context, pane *hdtPane) (*hdtRemoteState, herd
 // it is, with where it can be seen from.
 func (a *App) hdtSelfScreenNote(c *ui.Context, p *theme.Palette, pane *hdtPane, onBack func()) {
 	ui.Column(c).Fill().MinHeight(0).Children(func() {
-		ui.Row(c).Height(39).Shrink(0).AlignItems(ui.Center).Gap(6.5).Padding(0, 18, 0, 14).Children(func() {
+		a.hdtRemoteHeader(c, p).Children(func() {
 			back := hdtGhost(c, hdtIconChevronLeft, 26, 13, radiusMd, p.MutedForeground, p.Foreground, p.Muted, i18n.T("common.back", "Back"), false)
 			if back.Clicked() && onBack != nil {
 				onBack()
@@ -582,6 +620,11 @@ func (a *App) hdtRemoteSurface(c *ui.Context, p *theme.Palette, st *hdtRemoteSta
 	if !st.self {
 		hdtClaimEscape(sf, st.composing, st.live.Key, "escape")
 		sf.HandleInput(hdtRemoteInput(st, st.live, fw, fh))
+		if paths := sf.DroppedFiles(); len(paths) > 0 && st.files != nil {
+			st.files.drop, st.focusReq = paths, true
+			c.Invalidate()
+		}
+		a.hdtFilesPill(c, p, st, x, y, fw)
 	}
 }
 

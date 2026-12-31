@@ -1,15 +1,20 @@
 import SwiftUI
 
-/// How the Agents home shows its workspaces above the list: the chips it
-/// always had, a two-column grid of cards, or a deck of one card at a time.
-/// The same choice exists on desktop and Android ("agents.workspaceStyle").
+/// How the Agents home shows its workspaces: in the page's own title, with
+/// nothing above the list, or above the list as chips, a two-column grid of
+/// cards, or a deck of one card at a time. The same choice exists on desktop
+/// and Android ("agents.workspaceStyle").
 enum WorkspaceStyle: String, CaseIterable, Identifiable {
-    case chips, cards, deck, tree
+    case title, chips, cards, deck, tree
+
+    /// What a phone that never picked one shows.
+    static let standard = WorkspaceStyle.title
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .title: String(localized: "Title Menu")
         case .chips: String(localized: "Chips")
         case .cards: String(localized: "Cards")
         case .deck: String(localized: "Deck")
@@ -19,6 +24,7 @@ enum WorkspaceStyle: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
+        case .title: "chevron.down"
         case .chips: "capsule"
         case .cards: "square.grid.2x2"
         case .deck: "rectangle.stack"
@@ -97,12 +103,7 @@ struct WorkspaceMark: View {
     var body: some View {
         Group {
             if let icon {
-                Image(uiImage: icon)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(width: size, height: size)
-                    .clipShape(RoundedRectangle(cornerRadius: size * 0.23, style: .continuous))
+                LogoPicture(icon: icon, size: size, radius: size * 0.23)
             } else if !letter.isEmpty {
                 RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
                     .fill(Theme.Text.primary.opacity(0.1))
@@ -331,12 +332,7 @@ struct WorkspaceCards<Menu: View>: View {
             // pill, --pill on the chosen card.
             if let icon = f.icon {
                 // The project's own logo goes without the tile.
-                Image(uiImage: icon)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(width: 24, height: 24)
-                    .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
+                LogoPicture(icon: icon, size: 24, radius: 5.5)
             } else {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(on ? Ink.rest : Ink.lifted)

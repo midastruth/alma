@@ -4,12 +4,14 @@
 // (t1, p1, w1…) over other work; one ending in "!" doesn't answer, its last
 // state kept. ALMA_DEV_HERDR_GROUP=1 lists by workspace;
 // ALMA_DEV_HERDR_COMPUTER=<pairing id> filters to one computer;
-// ALMA_DEV_HERDR_STYLE=chips|cards|deck|tree picks the workspace style.
+// ALMA_DEV_HERDR_STYLE=title|chips|cards|deck|tree picks the workspace style.
 // ALMA_DEV_HERDR_AGYCRON=1 adds an idle agy chat with a cron job waiting
 // (its loop mark). ALMA_DEV_HERDR_SPLIT=1 shows the app's own home (on a
 // tablet the split view, ALMA_DEV_PANE opening a page beside the list).
 // ALMA_DEV_HERDR_OPEN=<pane> opens that agent's page; with
-// ALMA_DEV_HERDR_RAIL=1, p3's chat is a long one for the turn rail.
+// ALMA_DEV_HERDR_RAIL=1, p3's chat is a long one for the turn rail; with
+// ALMA_DEV_HERDR_PAPER=white|black too, blank pictures that colour fill each
+// answer, which the bar's glass stands over however far it scrolls.
 // ALMA_DEV_HERDR_NEWWS=1|dirs|browse opens New Workspace (dirs: with its
 // more folders shown); ALMA_DEV_HERDR_FOLDERS=<workspace id> its Folders sheet.
 // ALMA_DEV_HERDR_PENDING=<n>: a new tab's Creating worktree page, the
@@ -56,11 +58,13 @@ fun DevHerdrSurface(app: AppModel) {
     remember {
         Defaults.set("agents.groupByWorkspace", DevFlags.env("ALMA_DEV_HERDR_GROUP") == "1")
         Defaults.set("agents.computer", DevFlags.env("ALMA_DEV_HERDR_COMPUTER") ?: "")
-        Defaults.set("agents.workspaceStyle", DevFlags.env("ALMA_DEV_HERDR_STYLE") ?: "chips")
+        Defaults.set("agents.workspaceStyle", DevFlags.env("ALMA_DEV_HERDR_STYLE") ?: WorkspaceStyle.Title.raw)
         val scope = CoroutineScope(Dispatchers.Main)
         val here = AgentsModel(DevHerdrFixture.Offline("Mac mini"), scope)
         here.devShow(DevHerdrFixture.here())
         if (DevHerdrEcho.on) DevHerdrEcho.onStatus = { here.devShow(DevHerdrFixture.here()) }
+        // ALMA_DEV_HERDR_ARCHIVED=<n>: that many chats are archived.
+        DevFlags.env("ALMA_DEV_HERDR_ARCHIVED")?.toIntOrNull()?.let { here.devArchived(it) }
         // Each chat's work against origin/main: uncommitted, 3 commits
         // ahead, merged, 1 ahead. ALMA_DEV_HERDR_LANDED=none: no marks.
         if (DevFlags.env("ALMA_DEV_HERDR_LANDED") != "none") {
@@ -85,7 +89,7 @@ fun DevHerdrSurface(app: AppModel) {
         }
         DevHerdrFixture.doneTabs?.let(here::devDone)
         if (DevFlags.env("ALMA_DEV_HERDR_ICONS") == "1") here.devIcons(mapOf("w1" to DevHerdrFixture.logo()))
-        app.devUseAgents(here, asBackend = DevFlags.env("ALMA_DEV_HERDR_RAIL") == "1")
+        app.devUseAgents(here, asBackend = DevFlags.env("ALMA_DEV_HERDR_RAIL") == "1", pictures = DevFlags.env("ALMA_DEV_HERDR_PAPER") != null)
         for ((i, raw) in (DevFlags.env("ALMA_DEV_HERDR_PEERS") ?: "").split(',').filter { it.isNotBlank() }.withIndex()) {
             val offline = raw.endsWith("!")
             val name = raw.trim('!', ' ')
@@ -228,6 +232,7 @@ internal object DevHerdrFixture {
                 val tabs = JsonValue.Obj(LinkedHashMap(doneTabs.orEmpty().mapValues { JsonValue.Num(it.value.toEpochMilli().toDouble()) }))
                 return HttpResponse(200, mapOf("content-type" to "application/json"), JsonValue.of("tabs" to tabs).encoded())
             }
+            if (path.contains("-paper.png")) return HttpResponse(200, mapOf("content-type" to "image/png"), paper)
             if (path.startsWith("/api/herdr/chat") && path.contains("pane=p3") && DevFlags.env("ALMA_DEV_HERDR_RAIL") == "1") {
                 // A Claude session the computer reads as Opus 5.5 at high.
                 val settings = JsonValue.of("model" to "claude-opus-5-5", "effort" to "high", "contextTokens" to 48200)
@@ -303,6 +308,13 @@ internal object DevHerdrFixture {
         )),
     )
 
+    /** A blank page of ALMA_DEV_HERDR_PAPER's colour. */
+    private val paper: ByteArray by lazy {
+        val page = android.graphics.Bitmap.createBitmap(1200, 1200, android.graphics.Bitmap.Config.ARGB_8888)
+        page.eraseColor(if (DevFlags.env("ALMA_DEV_HERDR_PAPER") == "black") android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+        java.io.ByteArrayOutputStream().also { page.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
     /** A long chat: twelve messages sent, each answered after a few steps. */
     fun railChat(): JsonValue {
         val asks = listOf(
@@ -322,6 +334,9 @@ internal object DevHerdrFixture {
         val now = Instant.now()
         fun iso(ago: Long) = now.minusSeconds(ago).toString()
         val items = mutableListOf<JsonValue>()
+        val paper = DevFlags.env("ALMA_DEV_HERDR_PAPER")?.let { shade ->
+            (1..3).joinToString("") { "\n\n![](/Users/me/alma/out/$it-$shade-paper.png)" }
+        }.orEmpty()
         for ((i, ask) in asks.withIndex()) {
             val t = 3600L - i * 280L
             items += JsonValue.of("id" to "r${i}u", "kind" to "user", "time" to iso(t), "text" to ask)
@@ -334,7 +349,7 @@ internal object DevHerdrFixture {
                     "result" to "internal/gateway/watch.go:88: poll",
                 ),
             )
-            items += JsonValue.of("id" to "r${i}a", "kind" to "assistant", "time" to iso(t - 60), "text" to "Done with step ${i + 1}. The daemon now polls less and caches what it read, so an idle pane costs next to nothing; the rest of the work is unchanged.")
+            items += JsonValue.of("id" to "r${i}a", "kind" to "assistant", "time" to iso(t - 60), "text" to "Done with step ${i + 1}. The daemon now polls less and caches what it read, so an idle pane costs next to nothing; the rest of the work is unchanged.$paper")
         }
         return JsonValue.of("start" to 0, "end" to 4000, "items" to items)
     }
