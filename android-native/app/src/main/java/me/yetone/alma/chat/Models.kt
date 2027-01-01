@@ -106,7 +106,7 @@ data class ChatThread(
 
         fun displayTitle(title: String): String {
             val t = title.trim()
-            return if (t.isEmpty() || t == UNTITLED) "New chat" else t
+            return if (t.isEmpty() || t == UNTITLED) me.yetone.alma.support.L10n.tr("New chat") else t
         }
 
         fun from(json: JsonValue?): ChatThread? {
@@ -221,6 +221,20 @@ data class Workspace(
         }
 
     companion object {
+        /** A folder on another of Herdr's machines (`hc machine`), which the
+         *  computer runs git in: no row of its own, the id names both
+         *  (server-go/internal/workspaces/machinegit.go). */
+        fun onMachine(machine: String, folder: String): Workspace = Workspace(
+            id = "machine~" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("$machine\u0000$folder".toByteArray()),
+            name = folder.split('/').lastOrNull { it.isNotEmpty() } ?: folder,
+            path = folder,
+            isTemporary = false,
+            isSession = false,
+            isWorktree = false,
+            parentWorkspaceId = null,
+            threadCount = 0,
+        )
+
         fun from(json: JsonValue?): Workspace? {
             val id = json?.get("id")?.string ?: return null
             return Workspace(

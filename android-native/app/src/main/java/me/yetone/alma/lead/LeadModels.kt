@@ -216,7 +216,7 @@ object Lead {
     }
 
     /** Agents a conversation can be handed to, in the contract's order. */
-    val agents = listOf("alma", "claude", "codex", "pi", "omp", "amp", "opencode", "devin", "hermes", "agy", "grok", "codebuddy")
+    val agents = listOf("alma", "claude", "codex", "pi", "omp", "amp", "opencode", "devin", "hermes", "agy", "grok", "codebuddy", "dim")
 
     /** Coding agents take a folder; Alma takes the source's project. */
     fun takesFolder(agent: String) = agent != "alma"
@@ -331,6 +331,11 @@ object LeadL {
 
     val lead get() = p("Lead", "Lead", "リード", "Lead")
     val untitled get() = p("Untitled", "未命名", "無題", "제목 없음")
+    // A Legion's own ways out of a question.
+    val raise get() = p("Raise the budget", "提高预算", "予算を追加", "예산 늘리기")
+    val end get() = p("End it", "到此为止", "ここまで", "종료")
+    val onceMore get() = p("Once more", "再来一次", "もう一度", "한 번 더")
+    val withdraw get() = p("Withdraw", "撤下", "撤収", "철수")
     val open get() = p("Open", "打开", "開く", "열기")
     val openLead get() = p("Open the lead", "打开 Lead", "リードを開く", "Lead 열기")
     val archive get() = p("Archive", "归档", "アーカイブ", "아카이브")
@@ -413,6 +418,7 @@ object LeadL {
         "agy" -> "Antigravity"
         "grok" -> "Grok Build"
         "codebuddy" -> "CodeBuddy Code"
+        "dim" -> "Dim"
         else -> id
     }
 

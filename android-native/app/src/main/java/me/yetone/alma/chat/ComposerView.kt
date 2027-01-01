@@ -78,6 +78,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.preferKeepClear
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1669,6 +1670,8 @@ fun ComposerView(model: ThreadModel, placeholder: String? = null, more: () -> Li
                 .padding(start = Theme.Spacing.gutter, end = Theme.Spacing.gutter, bottom = 8.dp,
                     top = if (attachments.isEmpty() && model.editing == null && model.replying == null) 6.dp else 0.dp)
                 .heightIn(min = 52.dp)
+                // Android moves a computer's Picture in Picture off it.
+                .preferKeepClear()
                 .christmasPile(barRadius) { model.hasStocking }
                 .personalGlass(capsule)
                 .border(1.5.dp, Theme.accent.copy(alpha = strokeAlpha), capsule)
@@ -2276,7 +2279,7 @@ private fun AttachmentThumb(attachment: ComposerAttachment, lightbox: Lightbox?,
             ) {
                 Sym(FileKind.of(attachment.filename, false).symbol, IosFont.title3, Theme.accent)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    T(attachment.filename, IosFont.caption.medium, Theme.Text.primary, maxLines = 1)
+                    T(attachment.filename, IosFont.caption.medium, Theme.Text.primary, maxLines = 1, verbatim = true)
                     T(me.yetone.alma.support.ByteCount.file(k.bytes.toLong()), IosFont.caption2, Sys.secondaryLabel)
                 }
             }

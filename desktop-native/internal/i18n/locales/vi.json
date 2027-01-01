@@ -14,6 +14,8 @@
         "quit": "Thoát Alma"
     },
     "personal": {
+        "topicMoved": "Chủ đề mới, cuộc trò chuyện mới",
+        "topicBack": "Cuộc trò chuyện trước",
         "notice": {
             "approved": "Đã phê duyệt. Lần chạy đang tiếp tục.",
             "denied": "Đã từ chối.",
@@ -1067,6 +1069,8 @@
             "overBudget": "Tiến trình nền tạm dừng cho đến ngày mai.",
             "noLimit": "Không giới hạn",
             "report": "Báo kết quả về cuộc trò chuyện chính",
+            "newTopics": "Bắt đầu cuộc trò chuyện mới khi đổi chủ đề",
+            "newTopicsHint": "Cuộc trò chuyện cũ sẽ nằm trong Cuộc trò chuyện trước đây.",
             "routeEmail": "Email mới",
             "autoHandle": "Cho phép các tin nhắn này bắt đầu công việc",
             "autoHandleHint": "Khi tắt, chúng chỉ được ghi nhận",
@@ -1540,7 +1544,11 @@
             "autoResumeUsageLimit": "Tự động tiếp tục sau khi hết giới hạn sử dụng",
             "unreadOpens": "Khi bấm vào tin nhắn chưa đọc",
             "unreadOpensChat": "Mở cuộc trò chuyện",
-            "unreadOpensInbox": "Hiện trong hộp thư đến"
+            "unreadOpensInbox": "Hiện trong hộp thư đến",
+            "openAtLaunch": "Mở khi khởi động",
+            "openAtLaunchNew": "Cuộc trò chuyện mới",
+            "openAtLaunchBot": "Trò chuyện với {{name}}",
+            "inboxReminder": "Nhắc hộp thư đến hằng ngày"
         },
         "toolModel": {
             "title": "Mô hình công cụ",
@@ -1893,6 +1901,7 @@
             "codeFontFamily": "Phông chữ mã",
             "codeFontDefault": "Mặc định (Ioskeley Mono)",
             "fontSize": "Cỡ chữ",
+            "chatFontSize": "Cỡ chữ trò chuyện",
             "small": "Nhỏ",
             "medium": "Vừa",
             "large": "Lớn",
@@ -3831,6 +3840,15 @@
             "newBot": "Bot mới",
             "fromTemplate": "Từ mẫu",
             "roleFile": "Tệp vai trò",
+            "roleSearch": "Tìm kiếm hoặc dán liên kết GitHub…",
+            "roleImport": "Nhập {{from}}",
+            "roleUpdate": "Cập nhật {{from}}",
+            "roleRemove": "Gỡ {{from}}",
+            "roleNone": "Dán liên kết GitHub để nhập tệp vai trò",
+            "roleErrMissing": "GitHub không có kho hoặc nhánh công khai nào ở liên kết này",
+            "roleErrMany": "Quá nhiều tệp vai trò. Hãy dùng liên kết tới một thư mục.",
+            "roleErrEmpty": "Liên kết này không có tệp vai trò nào",
+            "roleErrNet": "Không kết nối được với GitHub",
             "change": "Đổi",
             "personality": "Tính cách",
             "chooseAnother": "Chọn ảnh khác…",
@@ -3869,6 +3887,7 @@
         "recordingElsewhere": "Đang ghi vào “{{title}}”. Nhấp để dừng",
         "processing": "Đang xử lý giọng nói...",
         "modelNotDownloaded": "Chưa tải mô hình giọng nói. Vào Cài đặt > Giọng nói để tải xuống.",
+        "needsCloudHere": "Máy tính này không có mô hình giọng nói riêng. Trên máy tính đã kết nối, hãy chọn nhà cung cấp đám mây trong Cài đặt > Giọng nói.",
         "noAudioData": "Không ghi được dữ liệu âm thanh",
         "noSound": "Micrô chỉ gửi tiếng im lặng. Hãy kiểm tra thiết bị đầu vào trong cài đặt âm thanh.",
         "noSpeech": "Không nhận dạng được giọng nói",
@@ -5357,7 +5376,8 @@
         "dockRestore": "Khôi phục",
         "hdUnavailable": "Không thể mở thư mục của cuộc trò chuyện này từ đây.",
         "hdMachineGone": "Mục này không còn trên máy đó nữa.",
-        "hdMachineFilesOnly": "Với cuộc trò chuyện trên {{machine}}, chỉ tệp của máy đó mới hiển thị được ở đây.",
+        "hdMachineFilesOnly": "Với cuộc trò chuyện trên {{machine}}, ở đây chỉ hiển thị được tệp và thay đổi.",
+        "hdMachineGitOld": "Hãy cập nhật Alma trên máy tính kết nối với {{machine}} để xem các commit ở đây.",
         "changeKind": {
             "code": "Mã",
             "tests": "Kiểm thử",
@@ -6757,8 +6777,8 @@
         },
         "onboard": {
             "title": "Thiết lập agent lập trình",
-            "idleDetail": "Alma cài đặt Herdr Core và một agent lập trình cho bạn. Việc này mất một hai phút.",
-            "start": "Thiết lập",
+            "idleDetail": "Agent chạy trong Herdr Core nên vẫn tiếp tục khi bạn đóng Alma.",
+            "start": "Cài đặt",
             "stoppedDetail": "Khởi động để xem và chạy các agent lập trình tại đây.",
             "working": "Đang thiết lập…",
             "workingDetail": "Việc này mất một hai phút. Bạn vẫn có thể tiếp tục dùng Alma.",
@@ -6933,6 +6953,11 @@
             "connect": "Kết nối",
             "fullScreen": "Toàn màn hình",
             "exitFullScreen": "Thoát toàn màn hình",
+            "pip": "Hình trong hình",
+            "newWindow": "Mở trong cửa sổ mới",
+            "bringBack": "Đưa về đây",
+            "inWindow": "Đang mở trong cửa sổ riêng",
+            "inPip": "Đang hiển thị ở chế độ Hình trong hình",
             "filesCount": "{{count}} tệp",
             "filesUpdate": "Hãy cập nhật Alma trên máy tính đó để sao chép tệp.",
             "filesReady": "{{name}} đã sẵn sàng để dán trên máy tính đó.",
@@ -8197,6 +8222,7 @@
         "review": "Cần đọc",
         "older": "Trước đó",
         "later": "Để sau",
+        "read": "Đã đọc",
         "allRead": "Đánh dấu đã đọc hết",
         "empty": "Không có gì đang chờ bạn",
         "none": "Chúc mừng, bạn đã xong hết",
@@ -8204,22 +8230,38 @@
         "about": {
             "approval": "Xin cấp quyền",
             "question": "Hỏi bạn",
-            "failed": "Đã dừng vì lỗi"
+            "failed": "Đã dừng vì lỗi",
+            "card": "Chờ bạn chấp nhận"
         },
         "openChat": "Mở cuộc trò chuyện",
         "done": "Xong",
         "keepUnread": "Giữ là chưa đọc",
+        "putBack": "Đưa lại vào hộp thư đến",
         "undo": {
             "read": "Đã đọc “{{title}}”",
             "readCount_one": "Đã đọc {{count}}",
-            "readCount_other": "Đã đọc {{count}}"
+            "readCount_other": "Đã đọc {{count}}",
+            "away": "Đã cất “{{title}}”"
         },
         "silent": "Đã xong mà không viết gì.",
         "elsewhere": "Không còn trong hộp thư đến",
+        "away": "Không kết nối được với {{name}}. Bạn có thể trả lời khi máy có lại kết nối.",
         "blind": "Mục này chỉ trả lời được trong cuộc trò chuyện của nó.",
         "tooLate": "Lượt đó đã kết thúc nên không thể trả lời nữa.",
         "expired": "Lượt đó đã kết thúc. Câu trả lời của bạn sẽ được gửi thành tin nhắn mới.",
         "noAnswer": "Không trả lời",
-        "send": "Gửi"
+        "send": "Gửi",
+        "keepInReview": "Giữ ở mục Duyệt",
+        "sendBack": "Gửi lại: còn thiếu gì?",
+        "openCard": "Mở thẻ",
+        "pr": {
+            "fail": "Kiểm tra thất bại",
+            "conflict": "Có xung đột",
+            "changes": "Yêu cầu chỉnh sửa",
+            "review": "Chờ xem xét",
+            "merge": "Sẵn sàng hợp nhất"
+        },
+        "waiting": "{{count}} mục cần bạn quyết định",
+        "toRead": "{{count}} mục cần đọc"
     }
 }

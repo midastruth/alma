@@ -656,7 +656,10 @@ func New(cfg Config) *Server {
 	if !nodebridge.SyncHubsOwned() { // G8 kill switch: Node's frames come through the upstream
 		s.SettingsW.Upstream = func() string { return "ws://" + s.Child.Addr() + "/ws/settings" }
 	}
-	s.Settings = &settings.Service{DB: s.DB, Bridge: s.Bridge, Channel: s.SettingsW, OnWrite: s.Health.Invalidate}
+	s.Settings = &settings.Service{DB: s.DB, Bridge: s.Bridge, Channel: s.SettingsW, OnWrite: func() {
+		s.Health.Invalidate()
+		s.inboxSettingsWritten()
+	}}
 	s.SettingsW.OnClientMessage = s.Settings.OnClientMessage
 	s.SettingsW.OnUpstreamMessage = func(msg []byte) bool {
 		s.onNodeSettingsSync(msg)
@@ -1497,6 +1500,10 @@ func New(cfg Config) *Server {
 		wss.RemoteTree = s.herdrRemoteTree    // G379: their file tree from the host's daemon
 		wss.RemoteCall = s.remoteFS.Call      // G380: their file reads (stat, readFile)
 	}
+	wss.Machine = func(machine, line string, timeoutS int) (int, []byte, error) { // the git of a folder on one of hc's machines
+		res, err := s.herdrSvc.MachineRun(machine, line, timeoutS)
+		return res.Code, res.Stdout, err
+	}
 	wss.Register(r)
 	s.Workspaces = wss
 	s.turnTools = &turnkeys.Service{DB: s.DB, Settings: s.Settings.Stored, Agents: s.Settings.ManagedAgents,
@@ -1554,6 +1561,11 @@ func New(cfg Config) *Server {
 		return s.Bridge.HerdrLater(ctx, o)
 	}, Transcript: s.Bridge.HerdrTranscript, Hub: s.Bridge.HerdrB88, DB: s.DB, Idle: s.herdrIdle, SysInfo: s.herdrSysInfo(), StepSummaries: s.toolGroupSummaries} // G22: Idle; G120: SysInfo
 	s.herdrSvc.RemoteTree = s.herdrRemoteTree // G312
+	s.herdrSvc.FromPhone = func(r *http.Request) bool {
+		// Not mobilerelay.FromPhone: a paired desktop comes through the same
+		// tunnels as a phone, and shows this computer's chats.
+		return isPhoneRequest(r.Header) || s.revoked(r.Context(), r.Header)
+	}
 	// G136: the runtime first, so Register adds the routes it answers
 	// (G150: they were left to Node before).
 	s.herdrRT = s.herdrGoRuntime(herdr.RuntimeOptions{})
@@ -2258,7 +2270,8 @@ func New(cfg Config) *Server {
 			return s.memories.Related(ctx, query)
 		},
 		GoHerdrAvailable: s.herdrGoCoding, GoHerdrChats: s.herdrGoChats, // G143
-		AutoResumeOn: func(ctx context.Context) bool { return autoResumeUsageLimitStored(ctx, s.DB()) }}
+		AutoResumeOn: func(ctx context.Context) bool { return autoResumeUsageLimitStored(ctx, s.DB()) },
+		LastSaid:     s.lastSaid, NewTopicChat: s.newTopicChat}
 	s.Personal = &personal.Service{Node: personalHost, Idle: s.personalIdle} // G22
 	// G38a: the agent Go attaches at a lazy boot (g38_personal.go).
 	personalHost.Pending, personalHost.Idle = s.Personal.Pending, s.nodeIdle

@@ -327,11 +327,14 @@ type hdsState struct {
 	// so reopening a new chat or a running chat shows model & effort immediately
 	// while refreshing in the background (hds_launch.go, hdc_picker.go).
 	launchCache map[string]herdr.AgentLaunch
-	shownPane   string // the pane the main area shows now
-	shownRoute  string // the route it went by (hdsFollowRoute)
-	seen        string // pane+status last marked seen
-	routeWas    map[string]herdr.Route
-	autoOpen    string
+	// farLogins is the logins on a machine as last read, by the id of its own
+	// Alma (hd_far_new.go).
+	farLogins  map[string][]herdr.AgentAccount
+	shownPane  string // the pane the main area shows now
+	shownRoute string // the route it went by (hdsFollowRoute)
+	seen       string // pane+status last marked seen
+	routeWas   map[string]herdr.Route
+	autoOpen   string
 
 	// The PRs agents' folders are on, per host (hds_prs.go).
 	prs map[string]*hdsPRHost
@@ -389,10 +392,11 @@ func (a *App) hdsConnect(base string) {
 		hdmRemote().OnStatus(reg.TakeStatus)
 		a.hds.reg = reg
 		a.hds.watched = map[string]bool{}
-		reg.Subscribe(func() { a.update(func() { a.updRestoreStep() }) })
+		reg.Subscribe(func() { a.update(func() { a.updRestoreStep(); a.ibxFarSync() }) })
 		a.hds.notifier = herdr.StartNotifier(reg,
 			func(al herdr.Alert) { a.update(func() { a.hdsAlert(al) }) },
 			func(n int) { a.update(func() { a.hdsBadge(n) }) })
+		a.hds.notifier.OnMove(func(m herdr.Move) { a.onUI(func() { a.qq2006AgentMoved(m) }) }) // qq2006_events.go
 		a.ux22WatchAgents(reg.Store(herdr.LocalHostID))
 		a.updRestoreArm()
 		a.updRestoreStep()
@@ -412,7 +416,7 @@ func (a *App) hdsConnectClientOnly() {
 		hdmRemote().OnStatus(reg.TakeStatus)
 		a.hds.reg = reg
 		a.hds.watched = map[string]bool{}
-		reg.Subscribe(func() { a.update(func() { a.updRestoreStep() }) })
+		reg.Subscribe(func() { a.update(func() { a.updRestoreStep(); a.ibxFarSync() }) })
 		a.updRestoreArm()
 		a.updRestoreStep()
 	})
@@ -444,7 +448,7 @@ func (a *App) hdsAlert(al herdr.Alert) {
 				a.showToast(i18n.T("chat.herdrChat.closed", "herdr chat, closed"))
 				return
 			}
-			if al.HostID == herdr.LocalHostID && a.ibxOpenUnread("herdr:"+al.PaneID) { // ibx_open.go
+			if a.ibxOpenUnread(al.HostID, "herdr:"+al.PaneID) { // ibx_open.go
 				return
 			}
 			a.navigate(path)
@@ -596,9 +600,7 @@ func (a *App) hdsMarkSeen(hostID, paneID string) {
 		return
 	}
 	a.hds.reg.Activity(hostID).MarkSeen(paneID)
-	if hostID == herdr.LocalHostID {
-		a.rcRoot().ibxSeen("herdr:" + paneID)
-	}
+	a.rcRoot().ibxSawRow(ibxKeyOn(hostID, "herdr:"+paneID))
 }
 
 // hdsFreshFor is how long a new tab shows without the snapshot listing it
@@ -664,7 +666,7 @@ func (a *App) hdsSidePath(agents bool) string {
 // selected computer's (this one's before any is chosen).
 func (a *App) hdsScreenPath() string {
 	if last := a.hds.lastScreen; last != "" {
-		if host, _, _ := hdsRouteOf(last); !a.hdsNoDisplay(host) {
+		if !a.hdsNoDisplay(hdsScreenOf(last)) {
 			return last
 		}
 	}

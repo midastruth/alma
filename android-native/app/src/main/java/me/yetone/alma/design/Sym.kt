@@ -163,6 +163,8 @@ fun symbol(name: String): ImageVector = when (name) {
     "display.menu" -> SymIcons.DisplayOutline
     "desktopcomputer" -> SymIcons.Monitor
     "macwindow" -> SymIcons.MacWindow
+    "pip" -> SymIcons.Pip
+    "pip.enter" -> SymIcons.PipEnter
     "mac" -> SymIcons.Laptop
     "laptopcomputer" -> SymIcons.Laptop
     "lock.fill" -> SymIcons.LockFill
@@ -199,6 +201,7 @@ fun symbol(name: String): ImageVector = when (name) {
     "pin.fill", "pin" -> SymIcons.Pin
     "pin.slash" -> SymIcons.PinOff
     "arrow.triangle.pull" -> SymIcons.GitPullRequest
+    "rectangle.split.3x1" -> SymIcons.RectangleSplit3
     "arrow.triangle.merge" -> SymIcons.GitMerge
     "gauge.with.dots.needle.33percent" -> SymIcons.Gauge
     "pause.fill" -> SymIcons.Pause

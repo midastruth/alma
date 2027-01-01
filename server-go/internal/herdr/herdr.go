@@ -136,8 +136,17 @@ type Service struct {
 	// (used to update linked Bot Goal tasks, etc.).
 	OnPaneHandedOff func(ctx context.Context, oldPane, newPane string)
 
+	// FromPhone says a request is a phone's, or a device's that is let in no
+	// more: these get nothing of another computer's Alma as a whole
+	// (farprefix.go).
+	FromPhone func(r *http.Request) bool
+
+	farSocketHub farSocketHub // sockets the other Almas have here (farsockets.go)
+
 	chatStreamsMu sync.Mutex
 	chatStreams   map[*ChatStream]struct{}
+
+	farImages farImages
 
 	mutes  muteState
 	pins   pinState
@@ -148,6 +157,7 @@ type Service struct {
 	chat   chatState
 	b88State
 	launches launchState     // POST /api/herdr/launch (launch.go)
+	farPRs   farPRs          // InboxPR on other computers (inboxprs.go)
 	prs      prCache         // GET /api/herdr/prs, POST /api/herdr/pr/merge (prs.go)
 	landed   landedCache     // GET /api/herdr/landed (landed.go)
 	pulls    pullCache       // one pull request by its address, for a lead (pull.go)
@@ -164,6 +174,8 @@ type Service struct {
 
 // Register adds the group's Go routes.
 func (s *Service) Register(r *router.Registry) {
+	r.Around(Group, s.farAround) // who answers for a chat on another computer (farroutes.go)
+	s.registerFarPrefix(r)
 	r.Handle(http.MethodGet, "/api/herdr/image/:name", Group, false, s.image)
 	r.Handle(http.MethodGet, "/api/herdr/file", Group, false, s.file)
 	r.Handle(http.MethodPost, "/api/herdr/upload", Group, true, s.upload)
@@ -309,6 +321,9 @@ func (s *Service) image(w http.ResponseWriter, r *http.Request, _ []byte, _ bool
 	}
 	file := filepath.Join(s.dir(), "images", name)
 	st, err := os.Stat(file)
+	if errors.Is(err, fs.ErrNotExist) && r.Header.Get(farAsker) == "" && s.farImage(r.Context(), name, file) {
+		st, err = os.Stat(file)
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		end(w, http.StatusNotFound)
 		return nil

@@ -14,6 +14,8 @@
     "quit": "Alma'ı Kapat"
   },
   "personal": {
+    "topicMoved": "Yeni konu, yeni sohbet",
+    "topicBack": "Önceki sohbet",
     "notice": {
       "approved": "Onaylandı. Çalışmaya devam ediliyor.",
       "denied": "Reddedildi.",
@@ -1068,6 +1070,8 @@
       "overBudget": "Arka plandaki çalışmalar yarın beklemeye devam eder.",
       "noLimit": "Sınır yok",
       "report": "Sonuçları ana sohbete raporla",
+      "newTopics": "Konu değişince yeni sohbet başlat",
+      "newTopicsHint": "Önceki sohbet Geçmiş sohbetler'e taşınır.",
       "routeEmail": "Yeni e-posta",
       "autoHandle": "Bu mesajlar iş başlatabilsin",
       "autoHandleHint": "Kapalıyken yalnızca not edilirler",
@@ -1541,7 +1545,11 @@
       "renameAccount": "Hesabı yeniden adlandır",
       "unreadOpens": "Okunmamış bir mesaja tıklayınca",
       "unreadOpensChat": "Sohbeti açar",
-      "unreadOpensInbox": "Gelen kutusunda gösterir"
+      "unreadOpensInbox": "Gelen kutusunda gösterir",
+      "openAtLaunch": "Açılışta aç",
+      "openAtLaunchNew": "Yeni sohbet",
+      "openAtLaunchBot": "{{name}} ile sohbet",
+      "inboxReminder": "Günlük gelen kutusu hatırlatması"
     },
     "toolModel": {
       "title": "Araç Modeli",
@@ -1894,6 +1902,7 @@
       "codeFontFamily": "Kod Yazı Tipi",
       "codeFontDefault": "Varsayılan (Ioskeley Mono)",
       "fontSize": "Yazı Tipi Boyutu",
+      "chatFontSize": "Sohbet Yazı Tipi Boyutu",
       "small": "Küçük",
       "medium": "Orta",
       "large": "Büyük",
@@ -3832,6 +3841,15 @@
       "newBot": "Yeni bot",
       "fromTemplate": "Şablondan",
       "roleFile": "Rol dosyası",
+      "roleSearch": "Ara veya GitHub bağlantısı yapıştır…",
+      "roleImport": "{{from}} içe aktar",
+      "roleUpdate": "{{from}} güncelle",
+      "roleRemove": "{{from}} kaldır",
+      "roleNone": "Rol dosyalarını içe aktarmak için bir GitHub bağlantısı yapıştırın",
+      "roleErrMissing": "Bu bağlantıda herkese açık bir GitHub deposu veya dalı yok",
+      "roleErrMany": "Çok fazla rol dosyası var. Klasörlerden birinin bağlantısını kullanın.",
+      "roleErrEmpty": "Bu bağlantıda rol dosyası yok",
+      "roleErrNet": "GitHub’a ulaşılamıyor",
       "change": "Değiştir",
       "personality": "Kişilik",
       "chooseAnother": "Başka seç…",
@@ -3870,6 +3888,7 @@
     "recordingElsewhere": "“{{title}}”’ye kaydediliyor. Durdurmak için tıklayın",
     "processing": "Ses işleniyor...",
     "modelNotDownloaded": "Konuşma modeli indirilmedi. İndirmek için Ayarlar > Konuşma'ya gidin.",
+    "needsCloudHere": "Bu bilgisayarın kendi konuşma modeli yok. Bağlı bilgisayarda Ayarlar > Konuşma bölümünden bir bulut sağlayıcı seçin.",
     "noAudioData": "Ses verisi yakalanamadı",
     "noSound": "Mikrofon yalnızca sessizlik gönderdi. Ses ayarlarınızda giriş cihazını kontrol edin.",
     "noSpeech": "Konuşma algılanamadı",
@@ -5358,7 +5377,8 @@
     "dockRestore": "Geri yükle",
     "hdUnavailable": "Bu sohbetin klasörü buradan açılamıyor.",
     "hdMachineGone": "O makinede artık orada değil.",
-    "hdMachineFilesOnly": "{{machine}} üzerindeki sohbet için yalnızca dosyaları burada gösterilebilir.",
+    "hdMachineFilesOnly": "{{machine}} üzerindeki sohbet için burada yalnızca dosyalar ve değişiklikler gösterilebilir.",
+    "hdMachineGitOld": "Commit'leri burada görmek için {{machine}} makinesine bağlanan bilgisayardaki Alma'yı güncelleyin.",
     "changeKind": {
       "code": "Kod",
       "tests": "Testler",
@@ -6779,8 +6799,8 @@
     },
     "onboard": {
       "title": "Kodlama ajanlarını ayarlayın",
-      "idleDetail": "Alma sizin için Herdr Core ve bir kodlama ajanı yükler. Bir veya iki dakika sürer.",
-      "start": "Ayarlamaya başla",
+      "idleDetail": "Ajanlar Herdr Core içinde çalışır; Alma'yı kapatsanız da durmaz.",
+      "start": "Yükle",
       "stoppedDetail": "Burada kodlama ajanlarınızı görmek ve çalıştırmak için başlatın.",
       "working": "Ayarlanıyor…",
       "workingDetail": "Bir veya iki dakika sürer. Alma'yı kullanmaya devam edebilirsiniz.",
@@ -6964,6 +6984,11 @@
       "connect": "Bağlan",
       "fullScreen": "Tam Ekran",
       "exitFullScreen": "Tam Ekrandan Çık",
+      "pip": "Resim İçinde Resim",
+      "newWindow": "Yeni pencerede aç",
+      "bringBack": "Geri Getir",
+      "inWindow": "Kendi penceresinde açık",
+      "inPip": "Resim İçinde Resim olarak gösteriliyor",
       "filesCount": "{{count}} dosya",
       "filesUpdate": "Dosya kopyalamak için o bilgisayardaki Alma'yı güncelleyin.",
       "filesReady": "{{name}} o bilgisayarda yapıştırılmaya hazır.",
@@ -8250,6 +8275,7 @@
     "review": "Okunacaklar",
     "older": "Daha eski",
     "later": "Sonra",
+    "read": "Okundu",
     "allRead": "Tümünü okundu yap",
     "empty": "Seni bekleyen bir şey yok",
     "none": "Tebrikler, hepsi tamam",
@@ -8257,22 +8283,38 @@
     "about": {
       "approval": "İzin istiyor",
       "question": "Sana bir şey soruyor",
-      "failed": "Hata vererek durdu"
+      "failed": "Hata vererek durdu",
+      "card": "Kabul etmeni bekliyor"
     },
     "openChat": "Sohbeti aç",
     "done": "Bitti",
     "keepUnread": "Okunmamış bırak",
+    "putBack": "Gelen kutusuna geri koy",
     "undo": {
       "read": "“{{title}}” okundu",
       "readCount_one": "{{count}} okundu",
-      "readCount_other": "{{count}} okundu"
+      "readCount_other": "{{count}} okundu",
+      "away": "“{{title}}” kaldırıldı"
     },
     "silent": "Hiçbir şey yazmadan bitirdi.",
     "elsewhere": "Artık gelen kutusunda değil",
+    "away": "{{name}} bilgisayarına ulaşılamıyor. Geri gelince yanıtlayabilirsiniz.",
     "blind": "Bu yalnızca kendi sohbetinde yanıtlanabilir.",
     "tooLate": "O tur bitti, artık yanıtlanamaz.",
     "expired": "O tur bitti. Yanıtın yeni bir mesaj olarak gider.",
     "noAnswer": "Yanıtlama",
-    "send": "Gönder"
+    "send": "Gönder",
+    "keepInReview": "İncelemede bırak",
+    "sendBack": "Geri gönder: hâlâ ne eksik?",
+    "openCard": "Kartı aç",
+    "pr": {
+      "fail": "Kontroller başarısız",
+      "conflict": "Çakışma var",
+      "changes": "Değişiklik istendi",
+      "review": "İnceleme bekliyor",
+      "merge": "Birleştirmeye hazır"
+    },
+    "waiting": "{{count}} öğe kararını bekliyor",
+    "toRead": "Okunacak {{count}} öğe"
   }
 }

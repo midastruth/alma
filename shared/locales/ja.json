@@ -14,6 +14,8 @@
         "quit": "Alma を終了"
     },
     "personal": {
+        "topicMoved": "話題が変わったので、新しいチャットで続けます",
+        "topicBack": "前のチャット",
         "notice": {
             "approved": "許可しました。実行を続けています。",
             "denied": "断りました。",
@@ -1177,6 +1179,8 @@
             "overBudget": "明日までバックグラウンド実行を停止しています。",
             "noLimit": "上限なし",
             "report": "結果をメインのチャットに報告",
+            "newTopics": "話題が変わったら新しいチャットを始める",
+            "newTopicsHint": "前のチャットは「過去のチャット」に移ります。",
             "routeEmail": "新着メール",
             "autoHandle": "これらのメッセージで作業を始める",
             "autoHandleHint": "オフの場合は記録のみ",
@@ -1646,7 +1650,11 @@
             "autoResumeUsageLimit": "利用上限後に自動再開",
             "unreadOpens": "未読メッセージをクリックしたとき",
             "unreadOpensChat": "チャットを開く",
-            "unreadOpensInbox": "受信箱で表示する"
+            "unreadOpensInbox": "受信箱で表示する",
+            "openAtLaunch": "起動時に開く",
+            "openAtLaunchNew": "新しいチャット",
+            "openAtLaunchBot": "{{name}} とのチャット",
+            "inboxReminder": "受信箱の毎日のリマインダー"
         },
         "toolModel": {
             "title": "ツールモデル",
@@ -1882,6 +1890,7 @@
             "codeFontFamily": "コードフォント",
             "codeFontDefault": "デフォルト（Ioskeley Mono）",
             "fontSize": "フォントサイズ",
+            "chatFontSize": "チャットのフォントサイズ",
             "small": "小",
             "medium": "中",
             "large": "大",
@@ -3828,6 +3837,15 @@
             "newBot": "新しいボット",
             "fromTemplate": "テンプレートから",
             "roleFile": "ロールファイル",
+            "roleSearch": "検索、または GitHub のリンクを貼り付け…",
+            "roleImport": "{{from}} を読み込む",
+            "roleUpdate": "{{from}} を更新",
+            "roleRemove": "{{from}} を削除",
+            "roleNone": "GitHub のリンクを貼り付けるとロールファイルを読み込めます",
+            "roleErrMissing": "このリンクの公開リポジトリやブランチは GitHub にありません",
+            "roleErrMany": "ロールファイルが多すぎます。フォルダのリンクを使ってください。",
+            "roleErrEmpty": "このリンクにロールファイルはありません",
+            "roleErrNet": "GitHub に接続できません",
             "change": "変更",
             "personality": "性格",
             "chooseAnother": "別の画像を選ぶ…",
@@ -3869,6 +3887,7 @@
         "recordingElsewhere": "「{{title}}」に録音中。クリックで停止",
         "processing": "音声を処理中...",
         "modelNotDownloaded": "音声モデルがダウンロードされていません。設定 > 音声 でダウンロードしてください。",
+        "needsCloudHere": "このコンピュータには音声モデルがありません。接続先のコンピュータの 設定 > 音声 でクラウドプロバイダーを選んでください。",
         "noAudioData": "音声データがキャプチャされませんでした",
         "noSound": "マイクから無音しか届きませんでした。サウンド設定で入力デバイスを確認してください。",
         "noSpeech": "音声を認識できませんでした",
@@ -5333,7 +5352,8 @@
         "dockRestore": "元に戻す",
         "hdUnavailable": "このチャットのフォルダはここから開けません。",
         "hdMachineGone": "そのマシン上にはもうありません。",
-        "hdMachineFilesOnly": "{{machine}} で動いている会話は、ここではファイルのみ表示できます。",
+        "hdMachineFilesOnly": "{{machine}} で動いている会話は、ここではファイルと変更のみ表示できます。",
+        "hdMachineGitOld": "ここでコミットを見るには、{{machine}} に接続しているコンピューターの Alma を更新してください。",
         "changeKind": {
             "code": "コード",
             "tests": "テスト",
@@ -6787,8 +6807,8 @@
         },
         "onboard": {
             "title": "コーディングエージェントを設定",
-            "idleDetail": "Alma が Herdr Core とコーディングエージェントをインストールします。1〜2 分ほどかかります。",
-            "start": "設定する",
+            "idleDetail": "エージェントは Herdr Core の中で動くので、Alma を閉じても止まりません。",
+            "start": "インストール",
             "stoppedDetail": "起動すると、ここでコーディングエージェントを表示・実行できます。",
             "working": "設定しています…",
             "workingDetail": "1〜2 分ほどかかります。その間も Alma を使えます。",
@@ -6972,6 +6992,11 @@
             "connect": "接続",
             "fullScreen": "フルスクリーン",
             "exitFullScreen": "フルスクリーンを終了",
+            "pip": "ピクチャーインピクチャー",
+            "newWindow": "新しいウインドウで開く",
+            "bringBack": "元に戻す",
+            "inWindow": "別のウインドウで表示中",
+            "inPip": "ピクチャーインピクチャーで表示中",
             "filesCount": "{{count}} 個のファイル",
             "filesUpdate": "ファイルをコピーするには、相手のコンピュータの Alma を更新してください。",
             "filesReady": "{{name}} を相手のコンピュータで貼り付けられます。",
@@ -8244,6 +8269,34 @@
         "openShareSettings": "共有設定"
     },
     "qq2006": {
+        "sfxCall": "呼び出し",
+        "sfxGlobal": "放送",
+        "sfxNudge": "ウィンドウを揺らす",
+        "preset": "エージェントが終わったら",
+        "presetClassic": "ピピッ",
+        "presetKnock": "ノック",
+        "presetQuiet": "鳴らさない",
+        "hornTip": "返信待ちの友だちへ",
+        "newChat": "新しいチャット",
+        "show": "QQショー",
+        "showTip": "この友だちの見た目を変える",
+        "showNone": "先に友だちのチャットを開いてください",
+        "tabClose": "タブを閉じる",
+        "toolFiles": "共有ファイル",
+        "toolChanges": "変更",
+        "toolSplitR": "横にもう一つチャットを開く",
+        "toolSplitD": "下にもう一つチャットを開く",
+        "toolMore": "その他のツール",
+        "statusWaiting": "{{count}}人が返信待ち！",
+        "statusGroup": "グループ: {{name}}",
+        "statusPlace": "グループ: {{name}}  ·  フォルダ: {{path}}",
+        "groupWaiting": "返信待ち",
+        "groupTyping": "入力中",
+        "groupFriends": "マイフレンド (Agents)",
+        "newsCount": "[新着{{count}}件]",
+        "tagWaiting": "[返信待ち]",
+        "tagNew": "[新着!]",
+        "tagTyping": "[入力中…]",
         "tagline": "今日もコードを書こう",
         "groupPrefix": "グループ: {{name}}",
         "online": "オンライン",
@@ -8270,7 +8323,7 @@
         "folderPrefix": "フォルダ: {{path}}",
         "statusOnline": "オンライン · 未読なし",
         "statusUnread": "未読 {{count}} 件",
-        "statusTyping": "{{count}} 件入力中…",
+        "statusTyping": "{{count}}人が入力中…",
         "statusWelcome": "QQ 2006 for Alma",
         "muteTip": "QQ 2006 効果音をミュート",
         "unmuteTip": "QQ 2006 効果音をオン",
@@ -8287,7 +8340,7 @@
         "switchSkin": "スキン",
         "sfxMsg": "ビープ",
         "sfxKnock": "ノック",
-        "sfxCough": "アラート"
+        "sfxCough": "せきばらい"
     },
     "lightbox": {
         "hintSingle": "スクロールで拡大縮小 · Esc で閉じる",
@@ -8299,6 +8352,7 @@
         "review": "未読",
         "older": "以前",
         "later": "後で",
+        "read": "既読",
         "allRead": "すべて既読にする",
         "empty": "対応待ちのものはありません",
         "none": "すべて片付きました",
@@ -8306,22 +8360,38 @@
         "about": {
             "approval": "許可を求めています",
             "question": "質問があります",
-            "failed": "エラーで停止しました"
+            "failed": "エラーで停止しました",
+            "card": "承認待ちです"
         },
         "openChat": "チャットを開く",
         "done": "完了",
         "keepUnread": "未読のままにする",
+        "putBack": "受信箱に戻す",
         "undo": {
             "read": "「{{title}}」を既読にしました",
             "readCount_one": "{{count}} 件を既読にしました",
-            "readCount_other": "{{count}} 件を既読にしました"
+            "readCount_other": "{{count}} 件を既読にしました",
+            "away": "「{{title}}」を片付けました"
         },
         "silent": "何も書かずに終了しました。",
         "elsewhere": "もう受信箱にありません",
+        "away": "{{name}} に接続できません。つながったら回答できます。",
         "blind": "これは元のチャットでのみ回答できます。",
         "tooLate": "そのターンは終了したため、回答できません。",
         "expired": "そのターンは終了しました。回答は新しいメッセージとして送信されます。",
         "noAnswer": "回答しない",
-        "send": "送信"
+        "send": "送信",
+        "keepInReview": "レビューに残す",
+        "sendBack": "差し戻し：まだ足りないものは？",
+        "openCard": "カードを開く",
+        "pr": {
+            "fail": "チェック失敗",
+            "conflict": "コンフリクトあり",
+            "changes": "変更依頼あり",
+            "review": "レビュー待ち",
+            "merge": "マージ可能"
+        },
+        "waiting": "あなたの判断待ち {{count}} 件",
+        "toRead": "未読 {{count}} 件"
     }
 }

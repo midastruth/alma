@@ -261,6 +261,16 @@ internal object SymIcons {
         s("M5 4L19 4A2.5 2.5 0 0 1 21.5 6.5L21.5 17.5A2.5 2.5 0 0 1 19 20L5 20A2.5 2.5 0 0 1 2.5 17.5L2.5 6.5A2.5 2.5 0 0 1 5 4ZM2.5 8.6L21.5 8.6")
         f("M4.6 6.3A0.75 0.75 0 1 0 6.1 6.3A0.75 0.75 0 1 0 4.6 6.3ZM7.1 6.3A0.75 0.75 0 1 0 8.6 6.3A0.75 0.75 0 1 0 7.1 6.3ZM9.6 6.3A0.75 0.75 0 1 0 11.1 6.3A0.75 0.75 0 1 0 9.6 6.3Z")
     } }
+    /** The small window filled in its corner (SF `pip`), and the arrow into it (`pip.enter`). */
+    val Pip: ImageVector by lazy { icon("pip") {
+        s("M5 4L19 4A2.5 2.5 0 0 1 21.5 6.5L21.5 17.5A2.5 2.5 0 0 1 19 20L5 20A2.5 2.5 0 0 1 2.5 17.5L2.5 6.5A2.5 2.5 0 0 1 5 4Z")
+        f("M13 11.5L17.8 11.5A1.2 1.2 0 0 1 19 12.7L19 16.3A1.2 1.2 0 0 1 17.8 17.5L13 17.5A1.2 1.2 0 0 1 11.8 16.3L11.8 12.7A1.2 1.2 0 0 1 13 11.5Z")
+    } }
+    val PipEnter: ImageVector by lazy { icon("pip.enter") {
+        s("M5 4L19 4A2.5 2.5 0 0 1 21.5 6.5L21.5 17.5A2.5 2.5 0 0 1 19 20L5 20A2.5 2.5 0 0 1 2.5 17.5L2.5 6.5A2.5 2.5 0 0 1 5 4Z")
+        s("M6 7.5L9.6 11.1M9.8 7.9L9.8 11.3L6.4 11.3")
+        f("M13.6 12.6L17.8 12.6A1.2 1.2 0 0 1 19 13.8L19 16.3A1.2 1.2 0 0 1 17.8 17.5L13.6 17.5A1.2 1.2 0 0 1 12.4 16.3L12.4 13.8A1.2 1.2 0 0 1 13.6 12.6Z")
+    } }
     val Monitor: ImageVector by lazy { icon("monitor") { s("M4 3L20 3A2 2 0 0 1 22 5L22 15A2 2 0 0 1 20 17L4 17A2 2 0 0 1 2 15L2 5A2 2 0 0 1 4 3ZM8 21L16 21M12 17L12 21") } }
     /**
      * SF `display` on iOS 26, traced from the toolbar render: a 25.3x17.6pt
@@ -344,6 +354,7 @@ internal object SymIcons {
     val GitBranch: ImageVector by lazy { icon("git-branch") { s("M6 3v12M15 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0M18 9a9 9 0 0 1-9 9") } }
     val Pin: ImageVector by lazy { icon("pin") { s("M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z") } }
     val PinOff: ImageVector by lazy { icon("pin-off") { s("M12 17v5M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89M2 2l20 20M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11") } }
+    val RectangleSplit3: ImageVector by lazy { icon("rectangle-split-3") { s("M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8.67 5v14M15.33 5v14") } }
     val GitPullRequest: ImageVector by lazy { icon("git-pull-request") { s("M15 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M13 6h3a2 2 0 0 1 2 2v7M6 9v12") } }
     val GitMerge: ImageVector by lazy { icon("git-merge") { s("M15 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M6 21V9a9 9 0 0 0 9 9") } }
     val Gauge: ImageVector by lazy { icon("gauge") { s("M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0") } }

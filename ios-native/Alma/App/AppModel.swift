@@ -247,8 +247,10 @@ final class AppModel {
     }
     /// The chat asked for (`requestedThreadId`) opens over the inbox.
     @ObservationIgnored var requestedOverInbox = false
-    /// The inbox's card is asked for: a tapped notification's.
-    var requestedInbox = false
+    /// The inbox is asked for by a tapped notification: a chat's own card,
+    /// or, by the daily reminder, the list.
+    enum InboxRequest { case card, list }
+    var requestedInbox: InboxRequest?
     #if DEBUG
     @ObservationIgnored var threadCacheForTesting: ThreadCache?
     /// Tests: a tap on the side switch over the chat list (pickSide).
@@ -403,7 +405,8 @@ final class AppModel {
             ultrafast = false
             return
         }
-        MacScope.adoptLegacy(into: id)
+        // The demo is no computer to move them into: a real one's.
+        if !DemoMode.isDemo(id) { MacScope.adoptLegacy(into: id) }
         // Both project orders from the first frame, before the Mac answers
         // (Discord: Been): the list opened in the Mac's order and then
         // jumped to the phone's own.
@@ -498,8 +501,40 @@ final class AppModel {
     /// Pair with a Mac (again, if it is already on the list) and show it.
     func pair(with link: PairingLink) throws {
         let p = try PairingStore.save(link)
+        let wasDemo = inDemo
         pairings = PairingStore.loadAll()
         switchTo(p.id, force: true)
+        if wasDemo { clearDemo() }
+    }
+
+    /// Whether the demo (Demo/DemoMode.swift) is on screen.
+    var inDemo: Bool { pairing?.isDemo == true }
+
+    /// Shows the demo. It is alone on the list while it lasts and is stored
+    /// nowhere, so the computers paired here are as they were after it.
+    func startDemo() {
+        guard !inDemo else { return }
+        // Of a demo the app was closed in.
+        clearDemo()
+        let p = DemoMode.pairing()
+        pairings = [p]
+        show(p)
+    }
+
+    /// Back to the computers paired here, or to the pairing page.
+    func leaveDemo() {
+        guard inDemo else { return }
+        let active = PairingStore.activeId
+        pairings = PairingStore.loadAll()
+        showPairing(pairings.first { $0.id == active } ?? pairings.first)
+        clearDemo()
+        showBadge()
+    }
+
+    private func clearDemo() {
+        DemoMode.forget()
+        CardShareStore.shared.clear(computer: DemoMode.pairingId)
+        InboxCounts.set(nil, for: DemoMode.pairingId)
     }
 
     /// Show another paired Mac. Its conversations replace this one's; the
@@ -508,13 +543,19 @@ final class AppModel {
         guard let p = pairings.first(where: { $0.id == id }) else { return }
         guard force || p.id != pairing?.id else { return }
         Log.app.info("switch to Mac \(p.id)")
+        if !p.isDemo { PairingStore.activeId = p.id }
+        show(p)
+    }
+
+    private func show(_ p: Pairing) {
         landOnChatList = chatListOpen
-        PairingStore.activeId = p.id
         disconnect()
         resetMacState()
         pairing = p
         loadMacPrefs()
         connect()
+        SystemPiP.shared.computerSwitched()
+        ScreenWindow.shared.computerSwitched()
     }
 
     /// Forget the Mac on screen.
@@ -525,7 +566,10 @@ final class AppModel {
     /// Forget a paired Mac. The one on screen hands over to another
     /// paired Mac, or back to the pairing screen when it was the last.
     func forget(_ id: String) {
+        if DemoMode.isDemo(id) { return leaveDemo() }
         let isActive = pairing?.id == id
+        SystemPiP.shared.close(computer: id)
+        ScreenWindow.shared.close(computer: id)
         // Say goodbye first: that Mac must stop pushing to a phone that no
         // longer shows its conversations. Only the connected Mac can be
         // told; another one learns when a push to this phone bounces.
@@ -539,7 +583,12 @@ final class AppModel {
         pairings = PairingStore.loadAll()
         showBadge()
         guard isActive else { syncPeerAgents(); return }
-        if let next = pairings.first {
+        showPairing(pairings.first)
+    }
+
+    /// The next computer to show, once the one on screen is gone.
+    private func showPairing(_ next: Pairing?) {
+        if let next {
             switchTo(next.id, force: true)
         } else {
             disconnect()
@@ -614,13 +663,7 @@ final class AppModel {
     func connect() {
         guard let pairing else { return }
         if backend != nil { return }
-        let pairingId = pairing.id
-        let identity = BackendIdentity(deviceId: DeviceIdentity.id(for: pairing.link)) { [weak self] in
-            Task { @MainActor in self?.removedByMac(pairingId) }
-        }
-        let b: any Backend = pairing.link.e2e
-            ? RelayBackend(origin: pairing.link.target, code: pairing.link.code, identity: identity)
-            : DirectBackend(base: pairing.link.target, identity: identity)
+        let b = makeBackend(pairing)
         backend = b
         route = nil
         road = nil
@@ -636,7 +679,8 @@ final class AppModel {
             }
             Task { _ = await relay.tunnel.observeRoute(onRoute) }
         }
-        let api = AlmaAPI(backend: b, scope: pairingId)
+        // Without a scope nothing it fetches is kept on disk.
+        let api = AlmaAPI(backend: b, scope: pairing.isDemo ? nil : pairing.id)
         self.api = api
         status = .connecting
         listFetches = ListFetches()
@@ -675,7 +719,7 @@ final class AppModel {
             }
         }
         let agents = AgentsModel(backend: b, cache: AgentCache(pairing: pairing.id))
-        agents.activity = AgentsActivity(backend: b, pairing: pairing.id)
+        if !pairing.isDemo { agents.activity = AgentsActivity(backend: b, pairing: pairing.id) }
         self.agents = agents
         agents.start()
         syncPeerAgents()
@@ -806,6 +850,7 @@ final class AppModel {
     }
 
     private func makeBackend(_ pairing: Pairing) -> any Backend {
+        if pairing.isDemo { return DemoBackend() }
         let pairingId = pairing.id
         let identity = BackendIdentity(deviceId: DeviceIdentity.id(for: pairing.link)) { [weak self] in
             Task { @MainActor in self?.removedByMac(pairingId) }
@@ -875,13 +920,14 @@ final class AppModel {
     private func wireInbox() {
         inbox.paneRead = { [weak self] computer, pane in self?.agentsModel(on: computer)?.markRead(pane) }
         inbox.counted = { [weak self] computer, n in
-            InboxCounts.set(n, for: computer)
+            InboxCounts.set(n, for: computer) // each chat once already
+            InboxCounts.set(core: self?.inbox.feeds[computer]?.list?.core ?? "", for: computer)
             self?.showBadge()
         }
         inbox.left = { [weak self] rows in
             for (computer, rows) in Dictionary(grouping: rows, by: \.computer) {
                 PushCenter.removeNotifications(
-                    of: rows.map { $0.item.open.pane.isEmpty ? .thread($0.item.open.threadId) : .pane($0.item.open.pane) },
+                    of: rows.filter { !$0.item.open.pane.isEmpty || !$0.item.open.threadId.isEmpty }.map { $0.item.open.pane.isEmpty ? .thread($0.item.open.threadId) : .pane($0.item.open.pane) },
                     mac: self?.pairings.first { $0.id == computer }?.pushKey)
             }
         }
@@ -900,7 +946,7 @@ final class AppModel {
         guard let id = push.mac.map({ m in pairings.first { $0.pushKey == m }?.id }) ?? pairing?.id else { return showBadge() }
         // With the app open its list is newer than a push on its way.
         if UIApplication.shared.applicationState != .active || inbox.feeds[id].map({ !$0.said || $0.offline }) ?? true {
-            InboxCounts.set(push.count, for: id)
+            InboxCounts.set(push.count, far: push.far, for: id)
         }
         showBadge()
     }
@@ -920,7 +966,21 @@ final class AppModel {
 
     /// A row's own chat, over the inbox: Back returns to it. `ask` is the one
     /// on its card, which may be of a thread the chat leads.
+    /// A card with no chat of its own, on its board, over the inbox.
+    private func openBoardCard(_ o: InboxItem.Open, on computer: String) {
+        let here = computer == pairing?.id
+        requestedOverInbox = true
+        if here || peerAgents[computer] != nil {
+            boards.show(computer: here ? nil : computer, pairing: computer)
+            open(threadId: AgentRoute.boards)
+        } else {
+            open(threadId: AgentRoute.boards, mac: pairings.first { $0.id == computer }?.pushKey)
+        }
+        boards.wanted = .init(board: o.boardId, card: o.cardId)
+    }
+
     func openInboxChat(_ row: InboxRow, ask: InboxAsk? = nil) {
+        if !row.item.open.cardId.isEmpty { return openBoardCard(row.item.open, on: row.computer) }
         let ref = ask?.ref ?? row.item.key
         let pane = ref.hasPrefix("herdr:") ? String(ref.dropFirst(6)) : ref == row.item.key ? row.item.open.pane : ""
         let id = !pane.isEmpty ? AgentRoute.pane(pane) : ref.hasPrefix("alma:") ? String(ref.dropFirst(5)) : row.item.open.threadId
@@ -937,11 +997,11 @@ final class AppModel {
         guard unreadOpensInbox, settings.shows(.inbox), inbox.available, !isAside,
               let computer = mac.map({ m in pairings.first { $0.pushKey == m }?.id }) ?? pairing?.id
         else { return orElse() }
-        if inbox.open(computer: computer, ref: ref) { requestedInbox = true; return }
+        if inbox.open(computer: computer, ref: ref) { requestedInbox = .card; return }
         Task { [weak self] in
             await self?.inbox.feeds[computer]?.refreshed()
             guard let self else { return }
-            if self.inbox.open(computer: computer, ref: ref) { self.requestedInbox = true } else { orElse() }
+            if self.inbox.open(computer: computer, ref: ref) { self.requestedInbox = .card } else { orElse() }
         }
     }
 
@@ -1172,8 +1232,11 @@ final class AppModel {
             }
             status = .online
             bootstrapRetryDelay = 2
-            learnMacName(api)
             bots.scheduleRefresh(api, restart: true)
+            // The demo has no name to learn, nothing to update and nothing
+            // to push, so it isn't what the notifications prompt is spent on.
+            if inDemo { return }
+            learnMacName(api)
             Task { await self.refreshDesktopUpdate() }
             Task { await self.refreshRelaySignIn() }
             // This Mac is reachable: tell it where to push, and ask the
@@ -1836,19 +1899,32 @@ final class AppModel {
         settings.unreadOpensInbox = inbox
         settingsFresh = true
         UserDefaults.standard.set(inbox, forKey: Self.unreadOpensKey)
-        unreadOpensEdits += 1
+        saveInboxSetting { try await $0.setUnreadOpens(inbox: inbox) }
+    }
+
+    /// When the computer says once a day what waits ("HH:MM", "" never).
+    func setInboxReminder(_ at: String) {
+        settings.inboxReminder = at
+        settingsFresh = true
+        saveInboxSetting { try await $0.setInboxReminder(at) }
+    }
+
+    /// Sent one after another; only the last one's answer is taken, what was
+    /// picked since would jump back.
+    private func saveInboxSetting(_ send: @escaping @MainActor (AlmaAPI) async throws -> AppSettings) {
+        inboxSettingEdits += 1
         guard let api else { return }
-        let edit = unreadOpensEdits, before = unreadOpensSave
-        unreadOpensSave = Task {
+        let edit = inboxSettingEdits, before = inboxSettingSave
+        inboxSettingSave = Task {
             await before?.value
-            guard edit == unreadOpensEdits, self.api === api else { return }
-            let updated = try? await api.setUnreadOpens(inbox: inbox)
-            guard edit == unreadOpensEdits, self.api === api else { return }
+            guard self.api === api else { return }
+            let updated = try? await send(api)
+            guard edit == inboxSettingEdits, self.api === api else { return }
             if let updated { adoptSettings(updated) } else { await refreshSettings() }
         }
     }
-    @ObservationIgnored private var unreadOpensEdits = 0
-    @ObservationIgnored private var unreadOpensSave: Task<Void, Never>?
+    @ObservationIgnored private var inboxSettingEdits = 0
+    @ObservationIgnored private var inboxSettingSave: Task<Void, Never>?
     @ObservationIgnored private var featureEdits = 0
     @ObservationIgnored private var featureSave: Task<Void, Never>?
 
@@ -2688,7 +2764,7 @@ final class AppModel {
         let notify = notifyBody
         toldNotify = notify
         registerPushOnPeers()
-        guard let api, let link = pairing?.link else { return }
+        guard let api, let link = pairing?.link, !inDemo else { return }
         pushRegistrationTask?.cancel()
         pushRegistrationTask = Task { [weak self] in
             #if DEBUG
@@ -3267,6 +3343,11 @@ final class AppModel {
             // the header's running-tasks list both refetch.
             personalRuns.changed(api: api)
             personalTick &+= 1
+        case "personal_topic_started":
+            // The topic changed: her conversation goes on in a new one.
+            if let from = e.data["fromThreadId"]?.string, let to = e.data["threadId"]?.string {
+                PersonalMain.follow(from: from, to: to, self)
+            }
         case "bot_state_changed", "room_state_changed":
             if e.type == "room_state_changed" { bots.handleRoomChanged(e.data) }
             bots.scheduleRefresh(api)
@@ -3650,7 +3731,7 @@ extension AppModel {
 extension AppModel {
     /// What that computer says about chats an aside does not show.
     nonisolated static let asideSkips: Set<String> = [
-        "lead_changed", "personal_state_changed", "bot_state_changed", "room_state_changed", "thread_read", "pats_updated",
+        "lead_changed", "personal_state_changed", "personal_topic_started", "bot_state_changed", "room_state_changed", "thread_read", "pats_updated",
         "legion_changed", "board_changed", "board_run_changed", "workspace_created", "workspace_updated", "workspace_deleted", "relay_sign_in",
     ]
     /// An Alma without side chats is asked again after this: it updates.
