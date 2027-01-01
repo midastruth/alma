@@ -609,7 +609,14 @@ func (s *rexSource) call(method string, p *jsonx.Object, timeout time.Duration) 
 		return obj("process_info", f.processInfo()), nil
 
 	case "pane.send_text":
-		return ok(nil, s.write(block, paramStr(p, "text"), timeout))
+		text := paramStr(p, "text")
+		// A long paste would reach Dim's model as a file's name (submit.go).
+		if strings.Contains(text, "\x1b[200~") {
+			if f, err := s.factsOf(block, true, timeout); err == nil && f.agent() == "dim" {
+				text = DimPastes(text)
+			}
+		}
+		return ok(nil, s.write(block, text, timeout))
 
 	case "pane.send_keys", "agent.send_keys":
 		return ok(nil, s.sendKeys(block, val(p, "keys"), timeout))
@@ -979,8 +986,9 @@ func (s *rexSource) startAgent(block string, p *jsonx.Object, timeout time.Durat
 		}
 		s.sleep(150 * time.Millisecond)
 	}
-	missing, conflicts := len(CommandNotFound(before, kind)), len(ArgConflict(before))
-	words := []string{shellQuote(kind)}
+	program := AgentProgram(kind)
+	missing, conflicts := len(CommandNotFound(before, program)), len(ArgConflict(before))
+	words := []string{shellQuote(program)}
 	for _, a := range strsOf(p.Val("args")) {
 		words = append(words, shellQuote(a))
 	}
@@ -1014,7 +1022,7 @@ func (s *rexSource) startAgent(block string, p *jsonx.Object, timeout time.Durat
 		if now.agent() == "" {
 			if round%4 == 0 {
 				screen, _ := s.screen(block, each)
-				if m := CommandNotFound(screen, kind); len(m) > missing {
+				if m := CommandNotFound(screen, program); len(m) > missing {
 					return nil, &RPCError{Code: "agent_not_found", Message: kind + " isn't installed there: " + m[len(m)-1]}
 				}
 				if c := ArgConflict(screen); len(c) > conflicts {
@@ -1048,7 +1056,8 @@ func (s *rexSource) prompt(block string, p *jsonx.Object, timeout time.Duration)
 	}
 	text := paramStr(p, "text")
 	if screen, ok := s.screen(block, timeout); ok {
-		if WaitsOnPerson(screen) && !PickerOpen(screen) && !GoalPromptOpen(screen) {
+		if WaitsOnPerson(screen) && !PickerOpen(screen) && !GoalPromptOpen(screen) ||
+			agent == "dim" && dimPrompt(crlf.Split(screen, -1)) != nil {
 			return nil, &RPCError{Code: "agent_blocked", Message: "The agent is waiting on a choice: answer the question on screen first."}
 		}
 		if draft := ComposerDraft(agent, screen); draft != "" && jsonx.TrimJS(text) != "" && !ComposerHolds(screen, text) {
@@ -1063,6 +1072,10 @@ func (s *rexSource) prompt(block string, p *jsonx.Object, timeout time.Duration)
 	typed := text
 	if !TypedSlashCommand(text) || herdrtranscript.IsPiAgent(agent) {
 		typed = "\x1b[200~" + strings.ReplaceAll(text, "\x1b", "") + "\x1b[201~"
+	}
+	// Dim makes a file of a long paste (submit.go DimPaste): several short ones.
+	if agent == "dim" && !dimKeepsPaste(text) {
+		typed = DimPaste(text)
 	}
 	if err := s.write(block, typed, timeout); err != nil {
 		return nil, err

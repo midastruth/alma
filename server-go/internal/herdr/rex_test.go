@@ -278,6 +278,8 @@ func (r *fakeRex) terminal(b *fakeRexBlock, method string, args *jsonx.Object) (
 		if strings.HasSuffix(b.typed, "\r") {
 			if line := strings.TrimSpace(b.typed); strings.Contains(line, "claude") && b.state == "" {
 				b.name, b.argv, b.state, b.app, b.pid = "2.1.327", []string{"claude"}, "idle", "claude-code", b.pid+1000
+			} else if strings.HasSuffix(line, " dima") && b.state == "" {
+				b.name, b.argv, b.state, b.app, b.pid = "dima", []string{"dima"}, "idle", "", b.pid+1000
 			} else if strings.Contains(line, "nosuch") {
 				b.lines = append(b.lines, "zsh: command not found: nosuch", "~ %")
 			}
@@ -536,6 +538,27 @@ func TestRexAgentNotInstalledAndNoAgent(t *testing.T) {
 	r.writes = map[string]string{}
 	if _, err := b.Call("agent.prompt", obj("target", "rx:block:2", "text", "rm -rf x"), time.Second); err == nil || len(r.writes) != 0 {
 		t.Fatalf("a message is never typed into a shell: %v %q", err, r.writes)
+	}
+}
+
+// Dim is run as dima, and a long paste to it goes in short ones (submit.go).
+func TestRexDim(t *testing.T) {
+	r := newFakeRex(t)
+	b := besideRex(t, r, herdrWith(herdrGone))
+	mustCall(t, b, "agent.start", obj("pane_id", "rx:block:2", "kind", "dim"))
+	if got := r.writes["block:2"]; !strings.HasSuffix(got, " dima\r") {
+		t.Fatalf("%q", got)
+	}
+	long := "one\ntwo\nthree\nfour\nfive"
+	r.writes = map[string]string{}
+	mustCall(t, b, "agent.prompt", obj("target", "rx:block:2", "text", long))
+	if got := r.writes["block:2"]; got != DimPaste(long)+"\r" || strings.Count(got, "\x1b[200~") < 2 {
+		t.Fatalf("%q", got)
+	}
+	r.writes = map[string]string{}
+	mustCall(t, b, "pane.send_text", obj("pane_id", "rx:block:2", "text", "\x1b[200~"+long+"\x1b[201~"))
+	if got := r.writes["block:2"]; got != DimPaste(long) {
+		t.Fatalf("%q", got)
 	}
 }
 
