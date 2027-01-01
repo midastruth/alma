@@ -105,7 +105,7 @@ targets:
     info:
       path: Alma/Info.plist
       properties:
-        CFBundleDisplayName: Alma
+        CFBundleDisplayName: omalchemy
         CFBundleName: Alma
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -151,12 +151,12 @@ targets:
         # beside it (ScreenWindow). A second Alma is turned away (MainWindow).
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
-        NSCameraUsageDescription: Alma uses the camera to scan the pairing code on your computer and to take photos you add to a message.
-        NSPhotoLibraryUsageDescription: Alma adds the photos and videos you choose to your messages.
-        NSPhotoLibraryAddUsageDescription: Alma saves images from chats to your photo library when you ask it to.
-        NSMicrophoneUsageDescription: Alma uses the microphone while you dictate text or record a voice message.
-        NSSpeechRecognitionUsageDescription: Alma turns what you dictate into text for your messages and your computer.
-        NSLocalNetworkUsageDescription: Alma connects straight to your computer on the local network to show your chats and agents and stream replies.
+        NSCameraUsageDescription: omalchemy uses the camera to scan the pairing code on your computer and to take photos you add to a message.
+        NSPhotoLibraryUsageDescription: omalchemy adds the photos and videos you choose to your messages.
+        NSPhotoLibraryAddUsageDescription: omalchemy saves images from chats to your photo library when you ask it to.
+        NSMicrophoneUsageDescription: omalchemy uses the microphone while you dictate text or record a voice message.
+        NSSpeechRecognitionUsageDescription: omalchemy turns what you dictate into text for your messages and your computer.
+        NSLocalNetworkUsageDescription: omalchemy connects straight to your computer on the local network to show your chats and agents and stream replies.
         # These, in Chinese and Korean: Resources/*.lproj/InfoPlist.strings.
         # The direct road is ws:// to the Mac's LAN or tailnet address, end-to-end
         # encrypted with keys from the pairing code. Tailscale's 100.64/10 is not
@@ -195,7 +195,7 @@ targets:
     info:
       path: AlmaWidgets/Info.plist
       properties:
-        CFBundleDisplayName: Alma
+        CFBundleDisplayName: omalchemy
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -222,7 +222,7 @@ targets:
     info:
       path: AlmaShare/Info.plist
       properties:
-        CFBundleDisplayName: Alma
+        CFBundleDisplayName: omalchemy
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
