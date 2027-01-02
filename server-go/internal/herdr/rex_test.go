@@ -311,6 +311,10 @@ func (r *fakeRex) terminal(b *fakeRexBlock, method string, args *jsonx.Object) (
 				b.name, b.argv, b.state, b.app, b.pid = "2.1.327", []string{"claude"}, "idle", "claude-code", b.pid+1000
 			} else if strings.HasSuffix(line, " dima") && b.state == "" {
 				b.name, b.argv, b.state, b.app, b.pid = "dima", []string{"dima"}, "idle", "", b.pid+1000
+			} else if strings.Contains(line, "env PATH=") && b.state == "" {
+				b.name, b.argv, b.state, b.app, b.pid = "opencode", []string{"opencode"}, "idle", "", b.pid+1000
+			} else if strings.HasSuffix(line, " opencode") {
+				b.lines = append(b.lines, "zsh: command not found: opencode", "~ %")
 			} else if strings.Contains(line, "nosuch") {
 				b.lines = append(b.lines, "zsh: command not found: nosuch", "~ %")
 			}
@@ -718,6 +722,18 @@ func TestRexFitsTheView(t *testing.T) {
 	rt.ParkHold("rx:block:2", held.Hold)
 	if again := rt.HoldSize("rx:block:2", 90, 20); !again.HasBefore || again.BeforeCols != 120 || again.Hold != held.Hold {
 		t.Fatal(again)
+	}
+}
+
+// A tab whose shell doesn't know the agent's folder gets it (postmortem/887).
+func TestRexStartsAnAgentOffThePath(t *testing.T) {
+	_, program := offPathHome(t)
+	r := newFakeRex(t)
+	b := besideRex(t, r, herdrWith(herdrGone))
+	mustCall(t, b, "agent.start", obj("pane_id", "rx:block:2", "kind", "opencode"))
+	pane := "HERDR_PANE_ID=" + shellQuote("rx:block:2") + " "
+	if got, want := r.writes["block:2"], pane+"opencode\r"+pane+"env PATH="+shellQuote(filepath.Dir(program))+`:"$PATH" opencode`+"\r"; got != want {
+		t.Fatalf("%q want %q", got, want)
 	}
 }
 

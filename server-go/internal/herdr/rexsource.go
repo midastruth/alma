@@ -1046,17 +1046,20 @@ func (s *rexSource) startAgent(block string, p *jsonx.Object, timeout time.Durat
 	}
 	// Alma's skills and hooks go by the pane's id in the environment.
 	shell := strings.TrimPrefix(programName(firstOf(append(strsOf(f.fg.Val("argv")), strVal(f.fg, "name"))...)), "-")
-	line := strings.Join(words, " ")
-	if posixShells[shell] {
-		line = "HERDR_PANE_ID=" + shellQuote(RexPrefix+block) + " " + line
+	bare := strings.Join(words, " ")
+	typed := func(line string) string {
+		if posixShells[shell] {
+			line = "HERDR_PANE_ID=" + shellQuote(RexPrefix+block) + " " + line
+		}
+		if env := sanitizeAgentEnv(p.Val("env")); len(env) > 0 {
+			line = withEnvVars(shell, line, env)
+		}
+		if onOne {
+			line = onAccount(shell, line, account)
+		}
+		return line
 	}
-	if env := sanitizeAgentEnv(p.Val("env")); len(env) > 0 {
-		line = withEnvVars(shell, line, env)
-	}
-	if onOne {
-		line = onAccount(shell, line, account)
-	}
-	if err := s.write(block, line+"\r", each); err != nil {
+	if err := s.write(block, typed(bare)+"\r", each); err != nil {
 		return nil, err
 	}
 	name := paramStr(p, "name")
@@ -1077,7 +1080,7 @@ func (s *rexSource) startAgent(block string, p *jsonx.Object, timeout time.Durat
 	}
 	seen := 0
 	// What was typed still runs: no bare shell is in front.
-	running := false
+	running, again := false, true
 	end := s.now().Add(wait)
 	for round := 1; s.now().Before(end) || running && s.now().Before(end.Add(grace)); round++ {
 		s.sleep(250 * time.Millisecond)
@@ -1090,6 +1093,15 @@ func (s *rexSource) startAgent(block string, p *jsonx.Object, timeout time.Durat
 			if round%4 == 0 {
 				screen, _ := s.screen(block, each)
 				if m := CommandNotFound(screen, program); len(m) > missing {
+					// Once more with the folder this computer has it in, as
+					// Herdr Core does (postmortem/887).
+					if line := offPathLine(shell, program, bare); again && line != "" {
+						again, missing, end = false, len(m), s.now().Add(wait)
+						if err := s.write(block, typed(line)+"\r", each); err != nil {
+							return nil, err
+						}
+						continue
+					}
 					return nil, &RPCError{Code: "agent_not_found", Message: kind + " isn't installed there: " + m[len(m)-1]}
 				}
 				if c := ArgConflict(screen); len(c) > conflicts {
