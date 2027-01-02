@@ -733,6 +733,37 @@ func TestRexBlockedKindStaysOnTheRow(t *testing.T) {
 	}
 }
 
+// The snapshot says which multiplexers run where Rex is one of them, and
+// is as it was without it.
+func TestRexNamesWhatRuns(t *testing.T) {
+	r := newFakeRex(t)
+	none := herdrWith(herdrGone)
+	for _, c := range []struct {
+		name string
+		old  Backend
+		core Backend
+		want string
+	}{
+		{"Rex alone", besideRex(t, r, none), nil, `["rex"]`},
+		{"both", besideRex(t, r, herdrWith(herdrOne)), nil, `["herdr","rex"]`},
+		{"Herdr Core and Rex", besideRex(t, r, none), herdrWith(herdrOne), `["herdr","rex"]`},
+		{"Herdr alone", herdrWith(herdrOne), nil, `null`},
+	} {
+		hub := NewHerdrHub(c.old, c.core, HerdrHubOptions{Present: func(string) bool { return true }, Home: "/home/u", Clock: newFakeClock()})
+		hub.Start()
+		hub.Check()
+		defer hub.Stop()
+		snap := hub.CurrentSnapshot()
+		if snap == nil {
+			why, _ := hub.WhyOffline()
+			t.Fatalf("%s: no snapshot: %s", c.name, why)
+		}
+		if got := jsonx.MarshalString(snap.Val("backends")); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
 // A Rex terminal takes the size of the view in Alma that shows it.
 func TestRexFitsTheView(t *testing.T) {
 	r := newFakeRex(t)

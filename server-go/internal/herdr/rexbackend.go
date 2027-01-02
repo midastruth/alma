@@ -204,6 +204,13 @@ func (b *RexBackend) Answers(paneID string) bool {
 	return b.oldUp
 }
 
+// Running is which of the two answered last, for the clients to name them.
+func (b *RexBackend) Running() (herdr, rex bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.oldUp, b.rexUp
+}
+
 // Call goes to the one the call is about; a new workspace to the one asked
 // for (backend), and to whichever runs when only one does.
 func (b *RexBackend) Call(method string, params any, timeout time.Duration) (any, error) {
