@@ -40,7 +40,7 @@ func (a *App) hdsNewWorkspacesRow(c *ui.Context, p *theme.Palette) {
 	}
 	a2Mark(c, p, "settings-general-herdr-new-workspaces", sRowOf(c.Key("herdr-new-workspaces"), p, sRowSpec{
 		title: i18n.T("settings.general.herdrNewWorkspaces", "New workspaces open in"),
-		desc:  i18n.T("settings.generalShort.herdrNewWorkspaces", "When that one isn't running, the other is used"),
+		desc:  i18n.T("settings.generalShort.herdrNewWorkspaces", "When that one isn't running, another is used"),
 		reset: reset,
 		control: func() {
 			if v, ok := s.rowSelect(c, p, "herdr-new-workspaces", cur, opts); ok {

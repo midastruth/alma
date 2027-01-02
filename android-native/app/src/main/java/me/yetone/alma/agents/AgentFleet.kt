@@ -491,9 +491,10 @@ class AgentFleet(
     }
 
     /** The further logins a new chat of [agent] in the workspace can start
-     *  on: only in Herdr Core's workspaces on the computer itself. */
+     *  on: only in Herdr Core's and Rex's workspaces on the computer itself. */
     fun accounts(ws: HerdrWorkspace, agent: AgentKind): List<HerdrAccount> {
-        if (!ws.machine.isNullOrEmpty() || !HerdrScope.local(ws.id).startsWith("hc:")) return emptyList()
+        val id = HerdrScope.local(ws.id)
+        if (!ws.machine.isNullOrEmpty() || !(id.startsWith("hc:") || id.startsWith("rx:"))) return emptyList()
         return member(ws.id)?.model?.accounts?.filter { it.agent == agent.raw }.orEmpty()
     }
 
@@ -619,9 +620,9 @@ class AgentFleet(
     }
 
     /** The chats' own words, asked of every computer listed at once. */
-    suspend fun searchChats(query: String): Map<String, String> = coroutineScope {
+    suspend fun searchChats(query: String): Map<String, AgentSearch.Said> = coroutineScope {
         val asks = members.map { m -> m.scope to async { m.model.searchChats(query) } }
-        val out = LinkedHashMap<String, String>()
+        val out = LinkedHashMap<String, AgentSearch.Said>()
         for ((scope, ask) in asks) for ((k, v) in ask.await()) out.putIfAbsent(HerdrScope.scoped(k, scope), v)
         out
     }

@@ -50,3 +50,13 @@ func TestHdsNewWorkspacesRow(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(dir, "new-workspaces-row.png"), b.Bytes(), 0o644)
 	}
 }
+
+// Another login is offered wherever Alma itself starts the agent: in Herdr
+// Core and in Rex, not in the herdr TUI.
+func TestHdsTakesAccount(t *testing.T) {
+	for id, want := range map[string]bool{"hc:w1": true, "rx:session:1": true, "rx:block:1": true, "w1": false, "w1:p2": false, "": false} {
+		if got := hdsTakesAccount(id); got != want {
+			t.Errorf("hdsTakesAccount(%q) = %v", id, got)
+		}
+	}
+}

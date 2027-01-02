@@ -71,7 +71,7 @@ struct InboxListPage: View {
         .refreshable { await inbox.refresh() }
         .background { fill.ignoresSafeArea() }
         .overlay(alignment: .bottom) { InboxToast().padding(.bottom, 8) }
-        .headerInPage(headerInPage) { header }
+        .headerInPage(headerInPage, page: fill) { header }
         .navigationTitle("Inbox")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(onBack != nil)
@@ -496,7 +496,7 @@ struct InboxChatRow: View {
     static func from(_ row: InboxRow, _ app: AppModel) -> String {
         var parts: [String]
         switch row.item.source {
-        case .herdr: parts = ["Herdr", Lead.agentTitle(row.item.agent)]
+        case .herdr: parts = [row.item.open.pane.hasPrefix("rx:") ? "Rex" : "Herdr", Lead.agentTitle(row.item.agent)]
         case .bot:
             // Its own chat already has its name for a title.
             let name = app.inboxBot(row)?.name ?? row.item.name

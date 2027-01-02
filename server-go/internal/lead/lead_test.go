@@ -228,6 +228,7 @@ type fake struct {
 	leadErr      error
 	orders       string
 	summarizeFn  func(context.Context, string) (string, error)
+	herdrSaid    map[string][]Message // pane -> its chat ("hello" from the user without one)
 }
 
 func newFake() *fake { return &fake{threads: map[string]*fakeThread{}, nextID: 1} }
@@ -313,7 +314,12 @@ func (f *fake) Notice(_ context.Context, id, text string) {
 
 func (f *fake) Herdr() Herdr { return fakeHerdr{f} }
 
-func (f *fake) HerdrMessages(context.Context, string, int) ([]Message, error) {
+func (f *fake) HerdrMessages(_ context.Context, pane string, _ int) ([]Message, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if ms, ok := f.herdrSaid[pane]; ok {
+		return append([]Message{}, ms...), nil
+	}
 	return []Message{{Role: "user", Text: "hello"}}, nil
 }
 
@@ -669,10 +675,13 @@ func TestHandoffLinksBothEnds(t *testing.T) {
 	res := must(r.svc.Handoff(r.ctx, obj(t, `{"from":"alma:lead1","to":{"agent":"claude"},"note":"Implement step 1"}`)))
 	expectAt(t, res, map[string]any{"target.agent": "claude", "target.kind": "herdr", "target.title": "Release 2.0", "child": nil})
 	brief := str(r.f.starts()[0].Val("text"))
-	for _, w := range []string{"SUMMARY", "Implement step 1", "alma lead read alma:lead1"} {
+	for _, w := range []string{"**User:**\nPlan the release\n", "**Alma:**\nHere is the plan\n", "Implement step 1", "alma lead read alma:lead1"} {
 		if !strings.Contains(brief, w) {
 			t.Errorf("brief lacks %q:\n%s", w, brief)
 		}
+	}
+	if strings.Contains(brief, "SUMMARY") {
+		t.Errorf("all of it is there word for word, and a summary too:\n%s", brief)
 	}
 	if len(r.f.notices) != 1 || r.f.notices[0].threadID != "lead1" {
 		t.Fatalf("notices %+v", r.f.notices)
@@ -1188,6 +1197,13 @@ func TestGateScriptRuns(t *testing.T) {
 		t.Fatalf("seen %+v", got)
 	}
 	mu.Unlock()
+	// A Rex terminal, by the name Rex gives it.
+	if err := syncPaneMarkers(dir, map[string]string{"rx:block:1": srv.URL}); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := run([]string{"REX_BLOCK=block:1"}, `{"tool_name":"Edit"}`, "codex"); code != 2 {
+		t.Fatalf("in Rex: %d", code)
+	}
 	srv.Close()
 	// Alma gone: the chat is not stuck.
 	if code, _ := run([]string{"HC_TERMINAL_ID=t7"}, `{"tool_name":"Edit"}`); code != 0 {
@@ -1608,7 +1624,7 @@ func TestRouteErrors(t *testing.T) {
 
 func TestHandoffStopsOnCanceledContext(t *testing.T) {
 	r := newRig(t)
-	r.f.threads["lead1"].messages = []Message{{Role: "user", Text: "investigate the bug"}}
+	r.f.threads["lead1"].messages = longTalk(12)
 	ctx, cancel := context.WithCancel(r.ctx)
 	r.f.summarizeFn = func(c context.Context, _ string) (string, error) {
 		cancel()

@@ -317,17 +317,16 @@ final class AgentsModel {
         return (needsYou + doneUnread).filter { seen.insert($0.tabID).inserted }
     }
 
-    /// The chats whose own words hold every word of `query`, by pane, each
-    /// with the words around the match. Empty when the Mac is too old to
-    /// search them, or doesn't answer.
-    func searchChats(_ query: String) async -> [String: String] {
+    /// The chats whose own words hold every word of `query`, by pane. Empty
+    /// when the Mac is too old to search them, or doesn't answer.
+    func searchChats(_ query: String) async -> [String: AgentSearch.Said] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard q.count >= 2, let enc = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&+=?#"))),
               let r = try? await backend.get("/api/herdr/search?q=\(enc)"), r.isOK,
               case .array(let hits)? = r.json?["hits"] else { return [:] }
-        var out: [String: String] = [:]
+        var out: [String: AgentSearch.Said] = [:]
         for hit in hits {
-            if let pane = hit["pane"]?.string, let snippet = hit["snippet"]?.string, out[pane] == nil { out[pane] = snippet }
+            if let pane = hit["pane"]?.string, let said = AgentSearch.Said(hit), out[pane] == nil { out[pane] = said }
         }
         return out
     }

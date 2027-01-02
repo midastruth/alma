@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,6 +34,9 @@ type fakeRex struct {
 	events   []string          // block.event keys
 	n        int
 	conns    []*websocket.Conn
+
+	made       map[string]*jsonx.Object // creates, by idempotency_key
+	dropCreate bool                     // the next one's answer is lost
 }
 
 type fakeRexSession struct {
@@ -51,6 +55,8 @@ type fakeRexBlock struct {
 	pid                                       float64
 	lines                                     []string
 	typed                                     string
+	records                                   []any // program_status, in place of state's
+	cols, rows                                float64
 }
 
 func newFakeRex(t *testing.T) *fakeRex {
@@ -199,11 +205,22 @@ func (r *fakeRex) handle(method string, p *jsonx.Object) (*jsonx.Object, error) 
 		}
 		return obj("sessions", list), nil
 	case "session.create":
+		key := strVal(p, "idempotency_key")
+		if was := r.made[key]; was != nil {
+			return was, nil
+		}
 		r.n++
 		w, made := r.newWindow(objOf(p.Val("initial_windows").([]any)[0]))
 		s := &fakeRexSession{id: fmt.Sprint("session:", 100+r.n), label: strVal(p, "label"), windows: []*fakeRexWindow{w}}
 		r.sessions = append(r.sessions, s)
-		return obj("session_id", s.id, "initial_windows", []any{made}), nil
+		out := obj("session_id", s.id, "initial_windows", []any{made})
+		if r.made = map[string]*jsonx.Object{key: out}; r.dropCreate {
+			r.dropCreate = false
+			for _, c := range r.conns {
+				c.CloseNow()
+			}
+		}
+		return out, nil
 	}
 	if ses == nil {
 		return nil, missing
@@ -238,7 +255,13 @@ func (r *fakeRex) handle(method string, p *jsonx.Object) (*jsonx.Object, error) 
 		r.sessions = slices.DeleteFunc(r.sessions, func(s *fakeRexSession) bool { return s == ses })
 	case "session.move_window", "session.move":
 	case "block.event":
-		r.events = append(r.events, strVal(objOf(objOf(p.Val("event")).Val("payload")), "key"))
+		e := objOf(p.Val("event"))
+		if strVal(e, "type") == "paste" {
+			// As into an agent's box, which asks for brackets.
+			r.writes[strVal(p, "block_id")] += "\x1b[200~" + strVal(objOf(e.Val("payload")), "text") + "\x1b[201~"
+			break
+		}
+		r.events = append(r.events, strVal(objOf(e.Val("payload")), "key"))
 	default:
 		return nil, &RPCError{Code: "method_not_found", Message: method}
 	}
@@ -255,8 +278,17 @@ func (r *fakeRex) terminal(b *fakeRexBlock, method string, args *jsonx.Object) (
 	case "pwd":
 		return obj("pwd", "file:///w"), nil
 	case "size":
+		if b.cols > 0 {
+			return obj("columns", b.cols, "rows", b.rows), nil
+		}
 		return obj("columns", 80.0, "rows", 3.0), nil
+	case "resize":
+		b.cols, b.rows = args.Val("columns").(float64), args.Val("rows").(float64)
+		return obj(), nil
 	case "program_status":
+		if b.records != nil {
+			return obj("records", b.records), nil
+		}
 		if b.state == "" {
 			return obj("records", []any{}), nil
 		}
@@ -280,6 +312,10 @@ func (r *fakeRex) terminal(b *fakeRexBlock, method string, args *jsonx.Object) (
 				b.name, b.argv, b.state, b.app, b.pid = "2.1.327", []string{"claude"}, "idle", "claude-code", b.pid+1000
 			} else if strings.HasSuffix(line, " dima") && b.state == "" {
 				b.name, b.argv, b.state, b.app, b.pid = "dima", []string{"dima"}, "idle", "", b.pid+1000
+			} else if strings.Contains(line, "env PATH=") && b.state == "" {
+				b.name, b.argv, b.state, b.app, b.pid = "opencode", []string{"opencode"}, "idle", "", b.pid+1000
+			} else if strings.HasSuffix(line, " opencode") {
+				b.lines = append(b.lines, "zsh: command not found: opencode", "~ %")
 			} else if strings.Contains(line, "nosuch") {
 				b.lines = append(b.lines, "zsh: command not found: nosuch", "~ %")
 			}
@@ -486,7 +522,7 @@ func TestRexWorkspaceFromFirstToLast(t *testing.T) {
 	made := mustCall(t, b, "workspace.create", obj("cwd", "~/proj", "backend", "rex"))
 	ws := WorkspaceIDOf(made)
 	pane := strVal(objOf(made.Val("root_pane")), "pane_id")
-	if !isRexID(ws) || !isRexID(pane) || !r.has(`session.create {"label":"proj","initial_windows":[{"layout":{"block":{"flavor":"com.superlogical.terminal.shell","options":{"cwd":"/home/me/proj"}}}}]}`) {
+	if !isRexID(ws) || !isRexID(pane) || !r.has(`session.create {"label":"proj","initial_windows":[{"layout":{"block":{"flavor":"com.superlogical.terminal.shell","options":{"cwd":"/home/me/proj"}}}}],"idempotency_key":"alma-`) {
 		t.Fatal(made, r.calls)
 	}
 	started := mustCall(t, b, "agent.start", obj("pane_id", pane, "kind", "claude", "name", "claude-7", "args", []any{"--resume", "it's"}))
@@ -538,6 +574,236 @@ func TestRexAgentNotInstalledAndNoAgent(t *testing.T) {
 	r.writes = map[string]string{}
 	if _, err := b.Call("agent.prompt", obj("target", "rx:block:2", "text", "rm -rf x"), time.Second); err == nil || len(r.writes) != 0 {
 		t.Fatalf("a message is never typed into a shell: %v %q", err, r.writes)
+	}
+}
+
+// An agent slow to come up is waited for while what was typed still runs, as
+// in Herdr Core (postmortem/883), and not for longer than the caller waits.
+func TestRexSlowStart(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		argv    []string // in front until the agent is up
+		up      time.Duration
+		timeout time.Duration
+		ok      bool
+		took    time.Duration // at most
+	}{
+		{"still on its way after 45 s", []string{"sh", "/home/me/bin/prepare"}, 60 * time.Second, agentStartCallMS * time.Millisecond, true, 64 * time.Second},
+		{"back at the shell", []string{"-zsh"}, 60 * time.Second, agentStartCallMS * time.Millisecond, false, 46 * time.Second},
+		{"never up", []string{"sh", "/home/me/bin/prepare"}, time.Hour, agentStartCallMS * time.Millisecond, false, 76 * time.Second},
+		{"the caller waits less", []string{"sh", "/home/me/bin/prepare"}, time.Hour, 50 * time.Second, false, 50 * time.Second},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newFakeRex(t)
+			b := besideRex(t, r, herdrWith(herdrGone))
+			begin := time.Unix(1_800_000_000, 0)
+			clock := begin
+			b.rex.now = func() time.Time { return clock }
+			b.rex.sleep = func(d time.Duration) {
+				clock = clock.Add(d)
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				if r.writes["block:2"] == "" {
+					return
+				}
+				_, x := r.block("block:2")
+				x.name, x.argv, x.pid = c.argv[0], c.argv, 900
+				if clock.Sub(begin) >= c.up {
+					x.name, x.argv, x.state, x.app, x.pid = "2.1.327", []string{"claude"}, "idle", "claude-code", 901
+				}
+			}
+			// pi: the fake brings claude up at once.
+			_, err := b.Call("agent.start", obj("pane_id", "rx:block:2", "kind", "pi"), c.timeout)
+			if c.ok != (err == nil) {
+				t.Fatal(err)
+			}
+			if e, ok := asRPCError(err); err != nil && (!ok || e.Code != "timeout") {
+				t.Fatal(err)
+			}
+			if took := clock.Sub(begin); took > c.took || took < 40*time.Second {
+				t.Fatalf("took %v", took)
+			}
+		})
+	}
+}
+
+// What a blocked program waits for, in Rex's words (OSC 7501's kinds).
+func TestRexBlockedKinds(t *testing.T) {
+	root := func(kv ...any) *jsonx.Object { return obj(append([]any{"app", "claude-code"}, kv...)...) }
+	for _, c := range []struct {
+		name         string
+		records      []any
+		status, kind any
+	}{
+		{"an approval", []any{root("state", "blocked", "kind", "permission")}, "blocked", "approve"},
+		{"no word of what", []any{root("state", "blocked")}, "blocked", "approve"},
+		{"a question", []any{root("state", "blocked", "kind", "question")}, "blocked", "ask"},
+		{"a login is no yes or no", []any{root("state", "blocked", "kind", "auth")}, "blocked", "ask"},
+		{"a worker waits while the program works", []any{root("state", "working"), obj("id", "w1", "state", "working"), obj("id", "w2", "state", "blocked", "kind", "question")}, "blocked", "ask"},
+		{"a worker's state is not the program's", []any{root("state", "idle"), obj("id", "w1", "state", "working")}, "idle", nil},
+		{"a state from a later Rex", []any{root("state", "dreaming")}, "idle", nil},
+	} {
+		r := newFakeRex(t)
+		_, x := r.block("block:1")
+		x.records = c.records
+		snap, err := besideRex(t, r, herdrWith(herdrGone)).Snapshot(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p := objsIn(snap.Val("panes"))[0]; p.Val("agent_status") != c.status || p.Val("blocked_kind") != c.kind {
+			t.Errorf("%s: %v %v", c.name, p.Val("agent_status"), p.Val("blocked_kind"))
+		}
+	}
+}
+
+// A create whose answer was lost is asked again, and makes one workspace.
+func TestRexCreatesOnce(t *testing.T) {
+	r := newFakeRex(t)
+	b := besideRex(t, r, herdrWith(herdrGone))
+	b.Snapshot(context.Background())
+	r.mu.Lock()
+	r.dropCreate = true
+	r.mu.Unlock()
+	ws := WorkspaceIDOf(mustCall(t, b, "workspace.create", obj("cwd", "/w", "backend", "rex")))
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.sessions) != 2 || ws != RexPrefix+r.sessions[1].id {
+		t.Fatalf("%d sessions, %s", len(r.sessions), ws)
+	}
+}
+
+// A chat in Rex starts on the login picked, and with the environment asked for.
+func TestRexAccountAndEnv(t *testing.T) {
+	home := t.TempDir()
+	accounts := accountsIn(t, home)
+	x, err := accounts.Add("claude", "Work", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := newFakeRex(t)
+	b := besideRex(t, r, herdrWith(herdrGone))
+	b.rex.accounts = accounts
+	router := &CallRouter{Old: b.Call, Dirs: NewWorkspaceDirs("")}
+	if _, err := router.CallDirect("agent.start", obj("pane_id", "rx:block:2", "kind", "claude", "account", x.ID, "env", obj("FOO", "a b")), 10*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := r.writes["block:2"], "CLAUDE_CONFIG_DIR="+shellQuote(x.Dir)+" FOO='a b' HERDR_PANE_ID="+shellQuote("rx:block:2")+" claude\r"; got != want {
+		t.Fatalf("%q want %q", got, want)
+	}
+	if _, err := b.Call("agent.start", obj("pane_id", "rx:block:2", "kind", "claude", "account", "gone"), time.Second); err == nil {
+		t.Fatal("started on a login that is gone")
+	}
+}
+
+// Alma lists the logins to pick from where Rex is, with no Herdr Core.
+func TestRexTakesAccounts(t *testing.T) {
+	b := besideRex(t, newFakeRex(t), herdrWith(herdrGone))
+	rt := &Runtime{Accounts: accountsIn(t, t.TempDir()), rex: b}
+	s := &Service{Runtime: rt}
+	off := func() any {
+		t.Helper()
+		w := httptest.NewRecorder()
+		if err := s.accountsList(w, httptest.NewRequest("GET", "/api/herdr/accounts", nil), nil, false); err != nil {
+			t.Fatal(err)
+		}
+		return jobj(t, w.Body.String()).Val("off")
+	}
+	if got := off(); got != nil {
+		t.Fatalf("off with Rex there: %v", got)
+	}
+	b.presentIn = func(string) bool { return false }
+	if got := off(); got != true {
+		t.Fatalf("off with no Rex: %v", got)
+	}
+}
+
+// What the agent told Rex it waits for stays on its row; herdr's is read
+// off the transcript, as before.
+func TestRexBlockedKindStaysOnTheRow(t *testing.T) {
+	x := &PaneExtras{Asleep: NewHerdrSleep("", nil)}
+	for _, c := range []struct{ id, told, want string }{
+		{"rx:block:1", "ask", "ask"},
+		{"rx:block:1", "approve", "approve"},
+		{"w1:p1", "ask", "approve"},
+	} {
+		got := x.Extras(c.id, obj("pane_id", c.id, "agent", "claude", "agent_status", "blocked", "blocked_kind", c.told))
+		if got.Val("blocked_kind") != c.want {
+			t.Errorf("%s told %s: %v, want %s", c.id, c.told, got.Val("blocked_kind"), c.want)
+		}
+	}
+}
+
+// The snapshot says which multiplexers run where Rex is one of them, and
+// is as it was without it.
+func TestRexNamesWhatRuns(t *testing.T) {
+	r := newFakeRex(t)
+	none := herdrWith(herdrGone)
+	for _, c := range []struct {
+		name string
+		old  Backend
+		core Backend
+		want string
+	}{
+		{"Rex alone", besideRex(t, r, none), nil, `["rex"]`},
+		{"both", besideRex(t, r, herdrWith(herdrOne)), nil, `["herdr","rex"]`},
+		{"Herdr Core and Rex", besideRex(t, r, none), herdrWith(herdrOne), `["herdr","rex"]`},
+		{"Herdr alone", herdrWith(herdrOne), nil, `null`},
+	} {
+		hub := NewHerdrHub(c.old, c.core, HerdrHubOptions{Present: func(string) bool { return true }, Home: "/home/u", Clock: newFakeClock()})
+		hub.Start()
+		hub.Check()
+		defer hub.Stop()
+		snap := hub.CurrentSnapshot()
+		if snap == nil {
+			why, _ := hub.WhyOffline()
+			t.Fatalf("%s: no snapshot: %s", c.name, why)
+		}
+		if got := jsonx.MarshalString(snap.Val("backends")); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
+// A Rex terminal takes the size of the view in Alma that shows it.
+func TestRexFitsTheView(t *testing.T) {
+	r := newFakeRex(t)
+	b := besideRex(t, r, herdrWith(herdrGone))
+	rt := &Runtime{rex: b}
+	if rt.HoldSize("w1:p1", 100, 30) != nil {
+		t.Fatal("the herdr TUI sizes its own panes")
+	}
+	held := rt.HoldSize("rx:block:2", 100, 30)
+	held.Hold.Resize(120, 40)
+	size := func() (float64, float64) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		_, x := r.block("block:2")
+		return x.cols, x.rows
+	}
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if c, w := size(); c == 120 && w == 40 {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal(size())
+		}
+	}
+	// The view that closed leaves it so, and the next one takes it over.
+	rt.ParkHold("rx:block:2", held.Hold)
+	if again := rt.HoldSize("rx:block:2", 90, 20); !again.HasBefore || again.BeforeCols != 120 || again.Hold != held.Hold {
+		t.Fatal(again)
+	}
+}
+
+// A tab whose shell doesn't know the agent's folder gets it (postmortem/887).
+func TestRexStartsAnAgentOffThePath(t *testing.T) {
+	_, program := offPathHome(t)
+	r := newFakeRex(t)
+	b := besideRex(t, r, herdrWith(herdrGone))
+	mustCall(t, b, "agent.start", obj("pane_id", "rx:block:2", "kind", "opencode"))
+	pane := "HERDR_PANE_ID=" + shellQuote("rx:block:2") + " "
+	if got, want := r.writes["block:2"], pane+"opencode\r"+pane+"env PATH="+shellQuote(filepath.Dir(program))+`:"$PATH" opencode`+"\r"; got != want {
+		t.Fatalf("%q want %q", got, want)
 	}
 }
 

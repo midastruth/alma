@@ -394,7 +394,9 @@ func NewRuntime(o RuntimeOptions) *Runtime {
 	}
 	r.Accounts = NewAgentAccounts(accountsFile, r.o.Home, r.o.Now)
 	r.hasCore = core != nil
-	r.rex, _ = old.(*RexBackend)
+	if r.rex, _ = old.(*RexBackend); r.rex != nil {
+		r.rex.rex.accounts = r.Accounts
+	}
 	r.Hub = NewHerdrHub(old, core, o.Hub)
 	var route RouteCore
 	if cb, ok := core.(CoreBackend); ok {
@@ -601,6 +603,12 @@ func NewRuntime(o RuntimeOptions) *Runtime {
 	r.Namers = NewSessionNamers(namers)
 	r.Hub.SetPaneExtras(func(id string, pane *jsonx.Object) *jsonx.Object {
 		return r.farExtras(id, pane, r.Sources.Extras(id, pane))
+	})
+	r.Hub.SetAskedAt(func(id string) float64 {
+		if r.CoreSource == nil || !isCoreID(id) {
+			return 0
+		}
+		return r.CoreSource.Status.BlockedAt(fromCoreID(id))
 	})
 	r.Hub.SetTabExtras(r.farLabelTabs)
 	r.Hub.SetWorkspaceExtras(func(id string, panes []any) *jsonx.Object {
@@ -1195,6 +1203,12 @@ func (r *Runtime) SetPanePermHint(paneID, mode string) {
 // panePermissionMode computes a pane's observed per-session permission tier
 // ("ask", "auto", or "bypass") for supported coding agent panes, returning ""
 // for other agents.
+// takesAccounts reports whether a multiplexer here can start an agent on a
+// further login: Herdr Core can, and Rex where it is; the herdr TUI cannot.
+func (r *Runtime) takesAccounts() bool {
+	return r.CoreSource != nil || r.rex != nil && r.rex.rexThere()
+}
+
 // paneAccount is the further login the agent in a pane is on: the one whose
 // folder holds its session, else the one its terminal was started on.
 func (r *Runtime) paneAccount(paneID string, p *jsonx.Object) (AgentAccount, bool) {

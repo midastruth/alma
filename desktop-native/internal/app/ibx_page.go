@@ -9,6 +9,7 @@ import (
 
 	"github.com/yetone/alma/desktop-native/internal/api"
 	"github.com/yetone/alma/desktop-native/internal/i18n"
+	"github.com/yetone/alma/desktop-native/internal/mdline"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
@@ -83,7 +84,7 @@ func (a *App) ibxFrom(it *api.InboxItem) string {
 	var words []string
 	switch it.Source {
 	case "herdr":
-		words = append(words, "Herdr", leadAgentLabel(it.Agent))
+		words = append(words, hdsPaneName(it.Open.Pane), leadAgentLabel(it.Agent))
 	case "bot":
 		words = append(words, "Personal bot")
 		if bot := a.ibxBot(it); bot != nil {
@@ -284,7 +285,7 @@ func (a *App) ibxWords(c *ui.Context, p *theme.Palette, d *ibxDet, k *api.InboxA
 						}
 					})
 				} else if s.cur.Preview != "" { // the list has a line of it already
-					ui.Text(c.Key("pre"), s.cur.Preview).FontSize(textSm).LineHeight(1.5).TextColor(p.MutedForeground)
+					ui.Text(c.Key("pre"), mdline.Kept(s.cur.Preview)).FontSize(textSm).LineHeight(1.5).TextColor(p.MutedForeground)
 				} else if !a.ibxAway(s.cur.Host) {
 					ibxWaiting(c, p)
 				}

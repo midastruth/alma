@@ -715,7 +715,8 @@ func (a *App) artTabBar(c *ui.Context, p *theme.Palette, s *artState, winW, effW
 	// Its middle is the title strip's line (chromeMid), where the traffic
 	// lights, the chat's title and Herdr's chat header are.
 	bar := ui.Row(c.Key("art-tabbar")).FillWidth().Height(w3Num(2*chromeMid, 39)).Shrink(0).AlignItems(ui.Center).
-		Padding(0, padR, 0, padL).BorderWidth(0, 0, 1, 0).BorderColor(p.Border)
+		Padding(0, padR, 0, padL).BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
+		DragWindow() // as the title strip beside it does (GitHub: alma-releases#1049)
 	if qq2006On() {
 		bar.Height(28).AlignItems(ui.End).Padding(3, padR, 0, padL).
 			LinearGradient(ui.LinearGradient{Angle: 180, From: w3Re(ui.Hex("#dcebfa")), To: w3Re(ui.Hex("#bad4f0"))}).

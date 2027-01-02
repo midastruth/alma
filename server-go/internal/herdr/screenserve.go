@@ -28,11 +28,17 @@ func (r *Runtime) parked() *ParkedHolds {
 	return r.parkedHolds
 }
 
-// HoldSize is holdSize: holds a herdr-core pane at the size of a view
-// showing it, a parked hold again if the pane had one; nil for a pane of
+// HoldSize is holdSize: holds a herdr-core pane, or Rex's (rexhold.go), at
+// the size of a view showing it, a parked hold again if the pane had one; nil for a pane of
 // the old herdr, whose own window sizes its panes.
 func (r *Runtime) HoldSize(paneID string, cols, rows int) *TakenHold {
-	if r.coreHold == nil || !isCoreID(paneID) {
+	var hold func() ScreenHold
+	switch {
+	case r.coreHold != nil && isCoreID(paneID):
+		hold = func() ScreenHold { return r.coreHold(fromCoreID(paneID), cols, rows) }
+	case r.rex != nil && isRexID(paneID):
+		hold = func() ScreenHold { return r.rex.rex.hold(fromRexID(paneID), cols, rows) }
+	default:
 		return nil
 	}
 	if l := r.takeLingering(paneID); l != nil && !l.Hold.Ended() {
@@ -49,7 +55,7 @@ func (r *Runtime) HoldSize(paneID string, cols, rows int) *TakenHold {
 		parked.Resize(cols, rows)
 		return &TakenHold{Hold: parked, HasBefore: true, BeforeCols: c, BeforeRows: rw}
 	}
-	return &TakenHold{Hold: r.coreHold(fromCoreID(paneID), cols, rows)}
+	return &TakenHold{Hold: hold()}
 }
 
 // ParkHold is parkHold: a view's hold once the view closed; the pane
@@ -170,11 +176,17 @@ type ScreenView struct {
 	closed   bool
 }
 
+// ScreenWants is what a screen socket's view says it takes.
+type ScreenWants struct {
+	// Patches: a screen as the rows that changed.
+	Patches bool
+	// Copies: what the pane's program copies, {"type":"clipboard","text":…}.
+	Copies bool
+}
+
 // OpenScreen is serveScreenStream up to its messages: nil with the close
 // for a socket that named no pane (4400).
-//
-// patches is whether the view takes a screen as the rows that changed.
-func (s *Service) OpenScreen(pane string, patches bool, conn ScreenConn) (*ScreenView, *ChatClose) {
+func (s *Service) OpenScreen(pane string, wants ScreenWants, conn ScreenConn) (*ScreenView, *ChatClose) {
 	if s.Runtime == nil {
 		return nil, &ChatClose{1011, "herdr is not available"}
 	}
@@ -194,7 +206,7 @@ func (s *Service) OpenScreen(pane string, patches bool, conn ScreenConn) (*Scree
 		conn.Send(jsonx.Marshal(obj("type", "closed", "reason", reason)))
 		conn.Close(4404, reason)
 	}, 0)
-	v.stream.patches = patches
+	v.stream.patches = wants.Patches
 	if r.coreWatch != nil && isCoreID(pane) {
 		v.stream.Watch(func(changed func()) screenWatch { return r.coreWatch(fromCoreID(pane), changed) })
 	}
@@ -206,6 +218,9 @@ func (s *Service) OpenScreen(pane string, patches bool, conn ScreenConn) (*Scree
 	// asks for the rows above its keyboard only while that is up.
 	v.hold = NewViewHold(func(cols, rows int) *TakenHold { return r.HoldSize(pane, cols, rows) }, func(h ScreenHold) { r.ParkHold(pane, h) })
 	v.hold.linger = func(l *Lingering) { r.lingerHold(pane, l) }
+	if wants.Copies {
+		v.hold.copied = func(text string) { conn.Send(jsonx.Marshal(obj("type", "clipboard", "text", text))) }
+	}
 	r.addScreen(pane, v.stream)
 	return v, nil
 }
@@ -246,9 +261,9 @@ func (v *ScreenView) Close() {
 
 // ServeScreen is serveScreenStream on conn until ctx ends (the socket
 // closed); msgs carries the socket's text messages, in order. The
-// socket's pings are the caller's (keepAlive). patches is OpenScreen's.
-func (s *Service) ServeScreen(ctx context.Context, pane string, patches bool, conn ScreenConn, msgs <-chan string) {
-	v, closed := s.OpenScreen(pane, patches, conn)
+// socket's pings are the caller's (keepAlive). wants is OpenScreen's.
+func (s *Service) ServeScreen(ctx context.Context, pane string, wants ScreenWants, conn ScreenConn, msgs <-chan string) {
+	v, closed := s.OpenScreen(pane, wants, conn)
 	if closed != nil {
 		conn.Close(closed.Code, closed.Reason)
 		return

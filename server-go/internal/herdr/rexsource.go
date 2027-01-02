@@ -6,6 +6,7 @@ package herdr
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/url"
@@ -38,6 +39,8 @@ const (
 	rexTailMin, rexTailMax, rexTailRow = 64 << 10, 900 << 10, 512
 	// rexWriteChunk is what one write types: a message holds 1 MiB.
 	rexWriteChunk = 64 << 10
+	// rexPasteMax is the longest text one paste event takes, escaped.
+	rexPasteMax = 128 << 10
 )
 
 func isRexID(id string) bool     { return strings.HasPrefix(id, RexPrefix) }
@@ -61,8 +64,11 @@ type rexSource struct {
 	client *rexClient
 	home   string
 	sleep  func(time.Duration)
+	now    func() time.Time
 	// argvOf is a local process's command line in words (nil: none).
 	argvOf func(pid int) []string
+	// accounts is the person's further logins (nil: none).
+	accounts *AgentAccounts
 
 	mu       sync.Mutex
 	facts    map[string]*rexFacts
@@ -77,7 +83,7 @@ type rexSource struct {
 
 func newRexSource(client *rexClient, home string) *rexSource {
 	return &rexSource{
-		client: client, home: home, sleep: time.Sleep, argvOf: processArgv,
+		client: client, home: home, sleep: time.Sleep, now: time.Now, argvOf: processArgv,
 		facts: map[string]*rexFacts{}, argvs: map[int][]string{}, sessions: map[string]rexSession{}, names: map[string]string{},
 		place: map[string]string{}, windows: map[string][]string{}, blocks: map[string][]string{},
 	}
@@ -276,9 +282,7 @@ func (s *rexSource) factsOf(block string, fresh bool, timeout time.Duration) (*r
 	// A record a program left behind is not the shell's it was started from.
 	if !bareShell(f.fg) {
 		if list := objsIn(val(res[4], "records")); len(list) > 0 {
-			// The program's own record has no id; a worker's names it.
-			own := max(0, slices.IndexFunc(list, func(r *jsonx.Object) bool { return strVal(r, "id") == "" }))
-			r := list[own].Clone()
+			r := shownRecord(list).Clone()
 			if app := strVal(r, "effective_app"); app != "" {
 				r.Set("app", app)
 			}
@@ -289,6 +293,19 @@ func (s *rexSource) factsOf(block string, fresh bool, timeout time.Duration) (*r
 	s.facts[block] = f
 	s.mu.Unlock()
 	return f, nil
+}
+
+// shownRecord is the record of a block's that stands for it: the program's
+// own, which has no id (a worker's names it), unless only a worker waits on
+// the person. Both are true then, and that one needs somebody.
+func shownRecord(list []*jsonx.Object) *jsonx.Object {
+	own := list[max(0, slices.IndexFunc(list, func(r *jsonx.Object) bool { return strVal(r, "id") == "" }))]
+	if strVal(own, "state") != "blocked" {
+		if i := slices.IndexFunc(list, func(r *jsonx.Object) bool { return strVal(r, "state") == "blocked" }); i >= 0 {
+			return list[i]
+		}
+	}
+	return own
 }
 
 // argv is a process's words, asked of this computer once a process: Rex
@@ -433,8 +450,10 @@ func (s *rexSource) Snapshot(timeout time.Duration) (*jsonx.Object, error) {
 					"cwd", cwd, "foreground_cwd", cwd, "agent", named,
 					"terminal_title", f.title, "terminal_title_stripped", stripTitleMarks(f.title), "agent_status", status)
 				if status == "blocked" {
+					// Rex's kinds are permission, question and auth (a login or a
+					// password): only the first is a yes or no.
 					kind := "approve"
-					if strVal(f.status, "kind") == "ask" {
+					if k := strVal(f.status, "kind"); k == "question" || k == "auth" {
 						kind = "ask"
 					}
 					p.Set("blocked_kind", kind)
@@ -638,11 +657,11 @@ func (s *rexSource) call(method string, p *jsonx.Object, timeout time.Duration) 
 		return s.prompt(block, p, timeout)
 
 	case "tab.create":
-		made := obj("session_id", session, "layout", s.shellLayout(s.newCwd(p, session)), "focus", false)
+		made := obj("session_id", session, "layout", s.shellLayout(s.newCwd(p, session)), "focus", false, "idempotency_key", rexKey())
 		if label := paramStr(p, "label"); label != "" {
 			made.Set("window_label", label)
 		}
-		v, err := s.client.Call("session.new_window", made, timeout)
+		v, err := s.create("session.new_window", made, timeout)
 		if err != nil {
 			return nil, err
 		}
@@ -679,7 +698,7 @@ func (s *rexSource) call(method string, p *jsonx.Object, timeout time.Duration) 
 			// Rex would make up two words.
 			label = filepath.Base(cwd)
 		}
-		v, err := s.client.Call("session.create", obj("label", label, "initial_windows", []any{obj("layout", s.shellLayout(cwd))}), timeout)
+		v, err := s.create("session.create", obj("label", label, "initial_windows", []any{obj("layout", s.shellLayout(cwd))}, "idempotency_key", rexKey()), timeout)
 		if err != nil {
 			return nil, err
 		}
@@ -751,6 +770,19 @@ func (s *rexSource) newCwd(p *jsonx.Object, session string) string {
 
 func (s *rexSource) shellLayout(cwd string) *jsonx.Object {
 	return obj("block", obj("flavor", rexShell, "options", obj("cwd", cwd)))
+}
+
+// rexKey names one create, so that Rex makes one however often it is asked.
+func rexKey() string { return "alma-" + rand.Text() }
+
+// create is a create, asked again where the connection ended before the
+// answer: with its key it gives back what the first one made.
+func (s *rexSource) create(method string, made *jsonx.Object, timeout time.Duration) (any, error) {
+	v, err := s.client.Call(method, made, timeout)
+	if errors.Is(err, errRexDropped) {
+		v, err = s.client.Call(method, made, timeout)
+	}
+	return v, err
 }
 
 // created is a create's answer in herdr's shape, the new block known.
@@ -834,6 +866,23 @@ func (s *rexSource) write(block, text string, timeout time.Duration) error {
 	return nil
 }
 
+// paste pastes text into a block. Rex brackets it where the program asked
+// for that, and takes out what would end the paste early.
+func (s *rexSource) paste(block, text string, timeout time.Duration) error {
+	return s.event(block, "paste", obj("text", text), timeout)
+}
+
+// event is one of a person's inputs, for Rex to put in the bytes the
+// program in the block asked for.
+func (s *rexSource) event(block, kind string, payload *jsonx.Object, timeout time.Duration) error {
+	in, err := s.sessionOf(block, timeout)
+	if err != nil {
+		return err
+	}
+	_, err = s.client.Call("block.event", obj("session_id", in, "block_id", block, "event", obj("type", kind, "payload", payload)), timeout)
+	return err
+}
+
 // rexArrows are Rex's names of the keys whose bytes depend on what the
 // program in the block asked for.
 var rexArrows = map[string]string{"up": "arrow_up", "down": "arrow_down", "left": "arrow_left", "right": "arrow_right"}
@@ -846,10 +895,6 @@ func (s *rexSource) sendKeys(block string, keys any, timeout time.Duration) erro
 	if _, ok := RawKeys(keys, &app); !ok {
 		return &RPCError{Code: "invalid_params", Message: "Rex can't be sent these keys"}
 	}
-	in, err := s.sessionOf(block, timeout)
-	if err != nil {
-		return err
-	}
 	for _, k := range asAnyList(keys) {
 		if raw, ok := RawKeys([]any{k}, nil); ok {
 			if err := s.write(block, raw, timeout); err != nil {
@@ -859,7 +904,7 @@ func (s *rexSource) sendKeys(block string, keys any, timeout time.Duration) erro
 		}
 		key := obj("key", rexArrows[strings.ToLower(jsonx.ToString(k))], "mods", "", "consumed_mods", "", "text", "",
 			"unshifted_codepoint", 0.0, "composing", false, "action", "press")
-		if _, err := s.client.Call("block.event", obj("session_id", in, "block_id", block, "event", obj("type", "key", "payload", key)), timeout); err != nil {
+		if err := s.event(block, "key", key, timeout); err != nil {
 			return err
 		}
 	}
@@ -978,6 +1023,13 @@ func (s *rexSource) startAgent(block string, p *jsonx.Object, timeout time.Durat
 	if f.fg == nil || !bareShell(f.fg) {
 		return nil, &RPCError{Code: "invalid_state", Message: "pane " + RexPrefix + block + " is not an available shell"}
 	}
+	args := strsOf(p.Val("args"))
+	account, onOne := AgentAccount{}, false
+	if s.accounts != nil {
+		if account, onOne, err = s.accounts.For(kind, args, paramStr(p, "account")); err != nil {
+			return nil, err
+		}
+	}
 	// A shell just opened has its files to read yet.
 	before := ""
 	for range 20 {
@@ -989,14 +1041,25 @@ func (s *rexSource) startAgent(block string, p *jsonx.Object, timeout time.Durat
 	program := AgentProgram(kind)
 	missing, conflicts := len(CommandNotFound(before, program)), len(ArgConflict(before))
 	words := []string{shellQuote(program)}
-	for _, a := range strsOf(p.Val("args")) {
+	for _, a := range args {
 		words = append(words, shellQuote(a))
 	}
 	// Alma's skills and hooks go by the pane's id in the environment.
-	if posixShells[programName(firstOf(append(strsOf(f.fg.Val("argv")), strVal(f.fg, "name"))...))] {
-		words = append([]string{"HERDR_PANE_ID=" + shellQuote(RexPrefix+block)}, words...)
+	shell := strings.TrimPrefix(programName(firstOf(append(strsOf(f.fg.Val("argv")), strVal(f.fg, "name"))...)), "-")
+	bare := strings.Join(words, " ")
+	typed := func(line string) string {
+		if posixShells[shell] {
+			line = "HERDR_PANE_ID=" + shellQuote(RexPrefix+block) + " " + line
+		}
+		if env := sanitizeAgentEnv(p.Val("env")); len(env) > 0 {
+			line = withEnvVars(shell, line, env)
+		}
+		if onOne {
+			line = onAccount(shell, line, account)
+		}
+		return line
 	}
-	if err := s.write(block, strings.Join(words, " ")+"\r", each); err != nil {
+	if err := s.write(block, typed(bare)+"\r", each); err != nil {
 		return nil, err
 	}
 	name := paramStr(p, "name")
@@ -1005,24 +1068,40 @@ func (s *rexSource) startAgent(block string, p *jsonx.Object, timeout time.Durat
 		s.names[name] = block
 		s.mu.Unlock()
 	}
-	wait := time.Duration(orNumber(val(p, "timeout_ms"))) * time.Millisecond
+	wait, grace := time.Duration(orNumber(val(p, "timeout_ms")))*time.Millisecond, time.Duration(0)
 	if wait <= 0 {
-		wait = 30 * time.Second
+		// As long as Herdr Core gives one (postmortem/883).
+		wait, grace = agentStartWaitMS*time.Millisecond, agentStartGraceMS*time.Millisecond
 	}
 	if timeout > time.Second {
-		wait = min(wait, timeout-time.Second/2)
+		most := timeout - time.Second/2
+		wait = min(wait, most)
+		grace = min(grace, most-wait)
 	}
 	seen := 0
-	for round, end := 1, time.Now().Add(wait); time.Now().Before(end); round++ {
+	// What was typed still runs: no bare shell is in front.
+	running, again := false, true
+	end := s.now().Add(wait)
+	for round := 1; s.now().Before(end) || running && s.now().Before(end.Add(grace)); round++ {
 		s.sleep(250 * time.Millisecond)
 		now, err := s.factsOf(block, true, each)
 		if err != nil {
 			return nil, err
 		}
+		running = !bareShell(now.fg)
 		if now.agent() == "" {
 			if round%4 == 0 {
 				screen, _ := s.screen(block, each)
 				if m := CommandNotFound(screen, program); len(m) > missing {
+					// Once more with the folder this computer has it in, as
+					// Herdr Core does (postmortem/887).
+					if line := offPathLine(shell, program, bare); again && line != "" {
+						again, missing, end = false, len(m), s.now().Add(wait)
+						if err := s.write(block, typed(line)+"\r", each); err != nil {
+							return nil, err
+						}
+						continue
+					}
 					return nil, &RPCError{Code: "agent_not_found", Message: kind + " isn't installed there: " + m[len(m)-1]}
 				}
 				if c := ArgConflict(screen); len(c) > conflicts {
@@ -1069,15 +1148,21 @@ func (s *rexSource) prompt(block string, p *jsonx.Object, timeout time.Duration)
 	}
 	// A slash command is typed: Claude Code takes a pasted one as text
 	// (submit.go TypedSlashCommand). pi's completion takes a typed one's Enter.
-	typed := text
-	if !TypedSlashCommand(text) || herdrtranscript.IsPiAgent(agent) {
-		typed = "\x1b[200~" + strings.ReplaceAll(text, "\x1b", "") + "\x1b[201~"
+	switch {
+	case agent == "dim" && !dimKeepsPaste(text):
+		// Dim makes a file of a long paste (submit.go DimPaste): several short ones.
+		err = s.write(block, DimPaste(text), timeout)
+	case TypedSlashCommand(text) && !herdrtranscript.IsPiAgent(agent), len(text) > rexPasteMax:
+		// (A frame holds 1 MiB: a longer paste goes in writes.)
+		typed := text
+		if len(text) > rexPasteMax {
+			typed = "\x1b[200~" + strings.ReplaceAll(text, "\x1b", "") + "\x1b[201~"
+		}
+		err = s.write(block, typed, timeout)
+	default:
+		err = s.paste(block, text, timeout)
 	}
-	// Dim makes a file of a long paste (submit.go DimPaste): several short ones.
-	if agent == "dim" && !dimKeepsPaste(text) {
-		typed = DimPaste(text)
-	}
-	if err := s.write(block, typed, timeout); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	s.sleep(TypedSlashGapMS * time.Millisecond)

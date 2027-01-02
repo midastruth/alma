@@ -599,9 +599,10 @@ struct AgentFleet {
     }
 
     /// The further logins a new chat of `agent` in the workspace can start
-    /// on: only in Herdr Core's workspaces on the computer itself.
+    /// on: only in Herdr Core's and Rex's workspaces on the computer itself.
     func accounts(_ agent: AgentKind, in ws: HerdrWorkspace) -> [HerdrAccount] {
-        guard ws.machine?.isEmpty != false, HerdrScope.local(ws.id).hasPrefix("hc:") else { return [] }
+        let id = HerdrScope.local(ws.id)
+        guard ws.machine?.isEmpty != false, id.hasPrefix("hc:") || id.hasPrefix("rx:") else { return [] }
         return member(for: ws.id)?.model.accounts.filter { $0.agent == agent.rawValue } ?? []
     }
 
@@ -664,10 +665,10 @@ struct AgentFleet {
     }
 
     /// The chats' own words, asked of every computer listed.
-    func searchChats(_ query: String) async -> [String: String] {
+    func searchChats(_ query: String) async -> [String: AgentSearch.Said] {
         // Every computer asked at once, the answers read in order.
         let asks = members.map { m in (m.scope, Task { await m.model.searchChats(query) }) }
-        var out: [String: String] = [:]
+        var out: [String: AgentSearch.Said] = [:]
         for (scope, ask) in asks {
             for (k, v) in await ask.value where out[HerdrScope.scoped(k, scope)] == nil { out[HerdrScope.scoped(k, scope)] = v }
         }

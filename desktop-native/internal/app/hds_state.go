@@ -292,6 +292,8 @@ type hdsState struct {
 	renameText, renameErr  string
 	renameBusy             bool
 	renameSelected         bool // the name was selected on open (origin's input.select())
+	renameSeeded           bool // the field has the name the tab shows
+	renameWas              string
 	newWs                  bool
 	newWsPres              presence
 	newWsFolder, newWsName string
@@ -445,7 +447,7 @@ func (a *App) hdsAlert(al herdr.Alert) {
 		}
 		a.update(func() {
 			if a.hdsAlertGone(path) {
-				a.showToast(i18n.T("chat.herdrChat.closed", "herdr chat, closed"))
+				a.showToast(hdsNamed(i18n.T("chat.herdrChat.closed", "herdr chat, closed"), hdsAlertName(path)))
 				return
 			}
 			if a.ibxOpenUnread(al.HostID, "herdr:"+al.PaneID) { // ibx_open.go

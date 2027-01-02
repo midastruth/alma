@@ -87,6 +87,16 @@ func TestRexLive(t *testing.T) {
 		t.Fatalf("no color: %q", got)
 	}
 
+	// No app has it open: it fits the view in Alma.
+	hold := (&Runtime{rex: b}).HoldSize(pane, 101, 31).Hold
+	until("size", func() bool {
+		v, err := b.rex.blockCall(fromRexID(pane), "size", nil, time.Second)
+		return err == nil && v.Val("columns") == 101.0 && v.Val("rows") == 31.0
+	})
+	if hold.Ended() {
+		t.Fatal("let go")
+	}
+
 	started := mustCall(t, b, "agent.start", obj("pane_id", pane, "kind", "claude", "name", "claude-1", "args", []any{"--x", "a b"}))
 	if objOf(started.Val("agent")).Val("agent") != "claude" {
 		t.Fatal(started)
@@ -99,8 +109,9 @@ func TestRexLive(t *testing.T) {
 		t.Fatal(info)
 	}
 	mustCall(t, b, "agent.prompt", obj("target", "claude-1", "text", "hi"))
+	// Pasted in the brackets the program asked for.
 	until("message", func() bool {
-		return strings.Contains(read("text", 0), "h i") && strings.Contains(read("text", 0), "KEY enter")
+		return strings.Contains(read("text", 0), `\[ 2 0 0 \~ h i`) && strings.Contains(read("text", 0), "KEY enter")
 	})
 	until("working", func() bool { return find("panes", "pane_id", pane).Val("agent_status") == "working" })
 	// The program asked for application cursor keys: ESC O A.

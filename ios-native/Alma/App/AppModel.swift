@@ -162,6 +162,7 @@ final class AppModel {
             if let parent = t.leadParentId { listedLeadParents[t.id] = parent }
             if t.isGenerating { listedGenerating.insert(t.id) }
         }
+        bots.noteChats(threads)
         syncArchiveHolds()
     }
 
@@ -2403,6 +2404,7 @@ final class AppModel {
         if case .object(let o) = threads[i].raw { next = o }
         next["metadata"] = .object(meta)
         threads[i].apply(.object(next))
+        bots.noteChat(threads[i])
     }
 
     private func applyLocalLeadStatusCascade(parentId: String, prevStatus: String, newStatus: String) {
@@ -2590,6 +2592,7 @@ final class AppModel {
         let i = threads.firstIndex { $0.id == t.id }
         let oldParent = i.flatMap { threads[$0].leadParentId }
         if let i { threads[i] = t } else { threads.insert(t, at: 0) }
+        bots.noteChat(t)
         if t.leadParentId != oldParent || t.isGenerating != listedGenerating.contains(t.id) { syncLeadParents() }
         threads.sort { $0.updatedAt > $1.updatedAt }
         if t.leadParentId != nil { pruneSuppressedLeadChildUnseen() }
@@ -3343,6 +3346,7 @@ final class AppModel {
             // the header's running-tasks list both refetch.
             personalRuns.changed(api: api)
             personalTick &+= 1
+            PersonalMain.changedElsewhere(e.data["mainThreadId"]?.string, self)
         case "personal_topic_started":
             // The topic changed: her conversation goes on in a new one.
             if let from = e.data["fromThreadId"]?.string, let to = e.data["threadId"]?.string {
