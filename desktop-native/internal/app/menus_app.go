@@ -5,6 +5,8 @@ import (
 	"runtime"
 
 	"github.com/egoist/mygo"
+
+	"github.com/yetone/alma/desktop-native/internal/i18n"
 )
 
 // menusAppMenu is main.ts's application menu, set on macOS only: the
@@ -49,7 +51,7 @@ func (a *App) menusAppMenu() {
 			move("Move to Next Display", "Ctrl+Alt+Cmd+Right", 1),
 			move("Move to Previous Display", "Ctrl+Alt+Cmd+Left", -1),
 			mygo.Separator(),
-			{Label: "Alma on This Computer", Click: func(*mygo.MenuItem, *mygo.Window) {
+			{Label: i18n.Brand("Alma on This Computer"), Click: func(*mygo.MenuItem, *mygo.Window) {
 				a.updRestoreCancelOSWorkspace("menu-show")
 				a.gd1ShowLocal()
 			}}, // gd1_launch.go
@@ -146,8 +148,9 @@ func menusMoveToDisplay(w *mygo.Window, dir int) {
 func jsRound(v float64) int { return int(math.Floor(v + 0.5)) }
 
 // menusCloseKey is ⌘W. In the main window it first closes what is open
-// over the chat, the search or palette, then the right panel (T3Code's
-// rightPanel.close), and only then the window.
+// over the chat, the search or palette, then the terminal being typed in,
+// then the right panel (T3Code's rightPanel.close), then an agent's chat on Herdr's side, and only then
+// the window.
 func (a *App) menusCloseKey(w *mygo.Window) {
 	if w = a.menusTarget(w); w == nil {
 		return
@@ -166,15 +169,19 @@ func (a *App) menusCloseKey(w *mygo.Window) {
 // menusCloseInWindow closes the topmost layer ⌘W takes in the main
 // window, reporting whether there was one.
 func (a *App) menusCloseInWindow() bool {
+	_, agent := a.convHerdrOpen()
 	switch {
 	case a.ps.open:
 		a.ux18CloseSearch()
 	case a.pal.open:
 		a.closePalette()
-	case a.current != "" && a.artS().open:
+	case a.hds.pending != nil:
+		a.hds.pending = nil // its Cancel
+	case (a.current != "" || agent) && a.artTermCloseFocused(): // artifacts_term_keys.go
+	case (a.current != "" || agent) && a.artS().open:
 		a.artSetOpen(false)
 	default:
-		return false
+		return a.hdsCloseShown()
 	}
 	return true
 }

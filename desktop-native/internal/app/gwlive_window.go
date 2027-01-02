@@ -113,7 +113,7 @@ func (a *App) gwlOpenLiveCoding(code string) {
 	go a.win.Update(func() {
 		s.opening = false
 		opts := mygo.WindowOptions{
-			Title: "Live Coding - Alma", Width: 900, Height: 700, MinWidth: 600, MinHeight: 500,
+			Title: i18n.Brand("Live Coding - Alma"), Width: 900, Height: 700, MinWidth: 600, MinHeight: 500,
 			TitleBarStyle:   mygo.TitleBarHidden,
 			BackgroundColor: "light-dark(#ffffff, #1d1e21)",
 			Content:         ui.View(a.GwlView),
@@ -325,8 +325,8 @@ func (a *App) gwlPlayButton(c *ui.Context, p *theme.Palette, s *gwlState) {
 		case s.playing:
 			ui.Icon(c, gwliSquare).Size(13, 13).TextColor(fg)
 		default:
-			// size-4 wins over h-5 w-5: 13 at the 13px root.
-			ui.Icon(c, gwliPlay).Size(13, 13).Margin(0, 0, 0, 1.625).TextColor(fg)
+			// size-4 wins over h-5 w-5: 13 at the 13px root; Lucide's play path is already optically right-weighted.
+			ui.Icon(c, gwliPlay).Size(13, 13).TextColor(fg)
 		}
 	})
 	if !disabled { // a disabled button has pointer-events-none: no tooltip

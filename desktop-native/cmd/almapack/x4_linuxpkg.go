@@ -283,7 +283,7 @@ func x4WithDesktopOpenWith(entries []x4Entry) []x4Entry {
 	for i := range out {
 		e := &out[i]
 		if e.typ == tar.TypeReg && strings.HasPrefix(e.name, "usr/share/applications/") && strings.HasSuffix(e.name, ".desktop") {
-			e.data = []byte(x4PatchDesktopEntry(string(e.data)))
+			e.data = []byte(brandDesktopEntry(x4PatchDesktopEntry(string(e.data))))
 		}
 	}
 	return out
@@ -301,7 +301,7 @@ func x4PatchDesktopFilesInDir(dir string) error {
 		if err != nil {
 			return err
 		}
-		patched := x4PatchDesktopEntry(string(b))
+		patched := brandDesktopEntry(x4PatchDesktopEntry(string(b)))
 		if err := os.WriteFile(p, []byte(patched), 0o644); err != nil {
 			return err
 		}

@@ -568,6 +568,8 @@ type hdtScreenState struct {
 	mouseHeld            bool
 	mouseBtn             int
 	mouseAt              [2]int
+	// used is when the last key, paste or click went to the program.
+	used time.Time
 }
 
 // paintColors are the view's painted background (ok false: none) and the
@@ -614,6 +616,7 @@ func (a *App) hdtScreenFor(pane *hdtPane) *hdtScreenState {
 		st.cancelHistories = cancel
 		w := &st.working
 		st.feed = herdr.NewScreenFeed(pane.Backend, pane.ID, w.Load, func() { a.hdtScreenCame(st) })
+		st.feed.OnCopy(func(text string) { a.onUI(func() { termCopied(text, st.used) }) })
 		s.screens[key] = st
 	}
 	st.seen = s.gen
@@ -628,6 +631,7 @@ func (a *App) hdtSend(st *hdtScreenState, next herdr.TerminalInput) {
 	st.history = nil
 	st.pinned = true
 	st.ga1Input() // ga1
+	st.used = time.Now()
 	st.sel = hdtSel{}
 	st.qmu.Lock()
 	if n := len(st.queue); n > 0 {
@@ -908,6 +912,10 @@ func (a *App) hdtScreenIn(c *ui.Context, p *theme.Palette, pane *hdtPane, inDock
 		// takes it on Windows and Linux.
 		if g.Shortcut(ui.Ctrl, ui.KeyL) && st.composing == "" {
 			a.hdtScreenInput(st, pane, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyL, Mods: ui.Ctrl, Time: c.Now()})
+		}
+		// F5 likewise, which runs a cut-off turn again (retry_key.go).
+		if k, ok := a.retryTurnFnKey(); ok && g.Shortcut(0, k) && st.composing == "" {
+			a.hdtScreenInput(st, pane, ui.InputEvent{Kind: ui.InputKeyDown, Key: k, Time: c.Now()})
 		}
 		st.appMouse, st.cellW, st.mouseCols, st.mouseRows = nil, shownSize*cell, columns, fs.Rows
 		if st.history == nil && !(s.mode == "reflow" && windowColumns < columns) {
@@ -1221,6 +1229,8 @@ func (a *App) hdtScreenInput(st *hdtScreenState, pane *hdtPane, ev ui.InputEvent
 		if st.sel.a == st.sel.b {
 			st.sel = hdtSel{}
 			st.focusReq = true
+		} else if a.copiesOnSelect() {
+			st.copyReq, st.copyClear = true, false
 		}
 		return true
 	case ui.InputScroll:
@@ -1410,7 +1420,9 @@ func (a *App) hdtMouseMove(st *hdtScreenState, ev ui.InputEvent) bool {
 		return true
 	}
 	if ev.Button < 0 && !st.sel.dragging && st.appMouse != nil && st.appMouse.Tracking == "any" && st.takesMouse(ev.Mods) {
+		used := st.used
 		a.hdtMouseReport(st, herdr.MouseMove, -1, ev, true)
+		st.used = used // a pointer passing over is not use
 	}
 	return false
 }

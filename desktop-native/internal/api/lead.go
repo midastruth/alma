@@ -39,6 +39,7 @@ type LeadChild struct {
 	LastReply *string       `json:"lastReply"`
 	UpdatedAt int64         `json:"updatedAt"` // ms
 	Archived  bool          `json:"archived"`
+	Deletable bool          `json:"deletable"` // the server has POST /api/lead/delete
 	Open      LeadOpen      `json:"open"`
 	// Ask is what it waits for the user for (needs_you); nil when the
 	// server can't tell, or is an older one.
@@ -199,11 +200,17 @@ type LeadTargets struct {
 	Cwd          *string              `json:"cwd"`
 	ProjectID    *string              `json:"projectId"`
 	DefaultAgent string               `json:"defaultAgent"`
+	// Back is the conversations this one is linked to by a handoff, the
+	// newest first: each can be handed back to. Older servers leave it out.
+	Back []LeadLinkRef `json:"back"`
 }
 
-// LeadTo is where a handoff (or a spawn) goes.
+// LeadTo is where a handoff (or a spawn) goes: an agent to start, or Ref,
+// a linked conversation that goes on (LeadTargets.Back) and then nothing
+// else.
 type LeadTo struct {
-	Agent     string `json:"agent"`
+	Ref       string `json:"ref,omitempty"`
+	Agent     string `json:"agent,omitempty"`
 	Computer  string `json:"computer,omitempty"`
 	Cwd       string `json:"cwd,omitempty"`
 	Workspace string `json:"workspace,omitempty"`
@@ -387,6 +394,11 @@ func (c *Client) LeadArchive(ctx context.Context, lead, child string, archived b
 		return nil, err
 	}
 	return &out, nil
+}
+
+// LeadDelete deletes a lead's thread with its chat.
+func (c *Client) LeadDelete(ctx context.Context, lead, child string) error {
+	return c.do(ctx, http.MethodPost, "/api/lead/delete", map[string]any{"lead": lead, "child": child}, nil)
 }
 
 // leadHandoffTimeout bounds POST /api/lead/handoff, which can run a tool-model

@@ -8,7 +8,7 @@ import type { SharedV4ProviderOptions, JSONObject } from '@ai-sdk/provider';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
-import { pickCustomUserAgent, forceCustomUserAgent } from './services/customUserAgent';
+import { withCustomUserAgent } from './services/customUserAgent';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { createAzure } from '@ai-sdk/azure';
 import { type Provider } from './database-sqlite';
@@ -104,7 +104,7 @@ async function getRawAIModel(provider: Provider, modelId: string, options?: { se
                 apiKey: provider.apiKey,
                 baseURL: provider.baseURL,
                 modelId,
-                fetch: aihubmixFetch,
+                fetch: wrapFetchWithRefusedParams(modelId, aihubmixFetch),
             });
         }
         case 'azure': {
@@ -147,7 +147,7 @@ async function getRawAIModel(provider: Provider, modelId: string, options?: { se
                 name: 'moonshot',
                 apiKey: provider.apiKey,
                 baseURL: moonshotBaseURL,
-                fetch: openaiNetworkFetch,
+                fetch: wrapFetchWithRefusedParams(modelId, openaiNetworkFetch),
             });
             return moonshot(modelId);
         }
@@ -214,7 +214,7 @@ async function getRawAIModel(provider: Provider, modelId: string, options?: { se
                 name: 'zai-coding-plan',
                 apiKey: provider.apiKey,
                 baseURL: zaiBaseURL,
-                fetch: openaiNetworkFetch,
+                fetch: wrapFetchWithRefusedParams(modelId, openaiNetworkFetch),
             });
             return zai(modelId);
         }
@@ -247,7 +247,7 @@ async function getRawAIModel(provider: Provider, modelId: string, options?: { se
                 name: 'ollama',
                 apiKey: provider.apiKey || 'ollama',
                 baseURL: ollamaBaseURL,
-                fetch: openaiNetworkFetch,
+                fetch: wrapFetchWithRefusedParams(modelId, openaiNetworkFetch),
             });
             return ollama(modelId);
         }
@@ -257,7 +257,7 @@ async function getRawAIModel(provider: Provider, modelId: string, options?: { se
                 name: 'volcengine',
                 apiKey: provider.apiKey,
                 baseURL: volcengineBaseURL,
-                fetch: openaiNetworkFetch,
+                fetch: wrapFetchWithRefusedParams(modelId, openaiNetworkFetch),
             });
             return volcengine(modelId);
         }
@@ -279,10 +279,9 @@ async function getRawAIModel(provider: Provider, modelId: string, options?: { se
             // (alma-releases#62) — force the configured value onto the wire.
             // The chat's id where Command Code (or a {{sessionId}} header) asks for one (Discord: cgyy).
             customHeadersObj = withSessionHeaders(customHeadersObj, provider.baseURL, options?.sessionId);
-            const customUserAgent = pickCustomUserAgent(customHeadersObj);
             // Per-model extra body fields (e.g. {"chat_template_kwargs": {"enable_thinking": false}})
             // merged into every JSON request body; the model-configured value wins.
-            const baseFetch: typeof fetch = (input, init) => openaiNetworkFetch(input, forceCustomUserAgent(init, customUserAgent));
+            const baseFetch = withCustomUserAgent(customHeadersObj, openaiNetworkFetch);
             const sendFetch = withModelExtraBody(modelEntry?.extraBody, baseFetch);
             // Custom fetch wrapper to convert max_tokens to max_completion_tokens if needed
             const customFetch: typeof fetch = provider.useMaxCompletionTokens

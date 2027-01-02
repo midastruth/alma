@@ -288,7 +288,7 @@ func gwmPermTileShell(c *ui.Context, pal gwmPermPalette) ui.Element {
 // gwmPermTile is AppTile: the Alma icon, "Alma", then a check or trailing.
 func gwmPermTile(c *ui.Context, pal gwmPermPalette, granted bool, trailing func()) {
 	ui.Image(c, theme.AlmaIcon()).Size(22.75, 22.75).Shrink(0)
-	ui.Text(c, "Alma").FontSize(13).FontWeight(600).TextColor(pal.text).NoWrap()
+	ui.Text(c, i18n.Brand("Alma")).FontSize(13).FontWeight(600).TextColor(pal.text).NoWrap()
 	if granted {
 		ui.Icon(c, gwmiSCheck).Size(13, 13).TextColor(pal.green)
 	} else if trailing != nil {
@@ -329,9 +329,9 @@ func gwmPermAX(c *ui.Context, pal gwmPermPalette, granted bool) {
 		})
 		return
 	}
-	gwmPermTexts(c, pal, "Drag Alma into the Accessibility list above", func() {
+	gwmPermTexts(c, pal, i18n.Brand("Drag Alma into the Accessibility list above"), func() {
 		ui.RichText(c.Key("sub"), ui.Span{Text: "Doesn't work? "}).FontSize(11).LineHeight(1.375).TextColor(pal.subText).Children(func() {
-			link := ui.Text(c.Key("reveal"), "Show Alma in Finder").TextColor(pal.link).Cursor(ui.CursorPointer)
+			link := ui.Text(c.Key("reveal"), i18n.Brand("Show Alma in Finder")).TextColor(pal.link).Cursor(ui.CursorPointer)
 			if link.Hovered() {
 				link.Underline()
 			}
@@ -383,13 +383,13 @@ func gwmPermSR(c *ui.Context, pal gwmPermPalette, granted bool, now time.Time) {
 		})
 		return
 	}
-	hint := "Don't see Alma in the list? It appears after the first capture attempt — try scrolling."
+	hint := i18n.Brand("Don't see Alma in the list? It appears after the first capture attempt — try scrolling.")
 	if since := now.Sub(gwmPerm.opened); since >= 8*time.Second {
-		hint = "Already on but nothing happens? Quit and relaunch Alma — macOS sometimes caches the old denial."
+		hint = i18n.Brand("Already on but nothing happens? Quit and relaunch Alma — macOS sometimes caches the old denial.")
 	} else {
 		c.After(8*time.Second - since)
 	}
-	gwmPermTexts(c, pal, "Turn on the switch next to Alma above", func() {
+	gwmPermTexts(c, pal, i18n.Brand("Turn on the switch next to Alma above"), func() {
 		ui.Text(c, hint).FontSize(11).LineHeight(1.375).TextColor(pal.subText)
 	})
 }

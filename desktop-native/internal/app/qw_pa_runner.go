@@ -87,7 +87,7 @@ type qwPaRunner struct {
 func (a *App) qwPaOpenRunner(id string) {
 	// c2: every launch is a window of its own (windowId = id-Date.now()).
 	if a.client == nil {
-		a.showToast(i18n.T("common.loading", "Loading..."))
+		a.showToast(i18n.T("common.loading", "Loading…"))
 		return
 	}
 	cl := a.client
@@ -719,7 +719,7 @@ func (r *qwPaRunner) titleBar(c *ui.Context, p *theme.Palette) {
 		ui.Row(c).Gap(8.125).AlignItems(ui.Center).MinWidth(0).Shrink(1).Children(func() {
 			polTwemoji(c, qwPaIcon(r.app.Icon), 14.625) // Twemoji (pol_twemoji.go)
 			ui.Text(c, r.app.Name).FontSize(textSm).FontWeight(500).LineHeight(lhSm).LetterSpacing(-0.025 * textSm).TextColor(p.Foreground.Alpha(0.8)).MaxLines(1).Ellipsis("…").Shrink(1)
-			ui.Text(c, "Alma").FontSize(textXs).FontWeight(300).LineHeight(lhXs).TextColor(p.MutedForeground.Alpha(0.6))
+			ui.Text(c, i18n.Brand("Alma")).FontSize(textXs).FontWeight(300).LineHeight(lhXs).TextColor(p.MutedForeground.Alpha(0.6))
 		})
 		b := ui.ButtonBase(c.Key("x")).Size(22.75, 22.75).Radius(swCardRadius).Justify(ui.Center).AlignItems(ui.Center).Label(i18n.T("common.close", "Close"))
 		fg := p.MutedForeground.Alpha(0.6)

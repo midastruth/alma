@@ -15,9 +15,15 @@ type SlashCommand struct {
 	Name        string
 	Description string
 	Hint        string
-	// Source: builtin | command | skill | prompt.
+	// Source: builtin | command | skill | prompt, or SourceFile and
+	// SourceFolder for what FilesMatching found (Name is its path).
 	Source string
 }
+
+const (
+	SourceFile   = "file"
+	SourceFolder = "folder"
+)
 
 func builtin(name, desc string, hint ...string) SlashCommand {
 	c := SlashCommand{Name: name, Description: desc, Source: "builtin"}
@@ -359,6 +365,26 @@ func MentionQueryOf(sigil, text string) (query string, at int, ok bool) {
 		return "", 0, false
 	}
 	return text[m[4]:m[5]], m[4] - 1, true
+}
+
+// FileQuery is the "@path" being typed at the end of text: what follows the
+// "@", and where the "@" is (in bytes). It may stand right after a word of a
+// script without spaces (看看@src), not after a mail address's.
+func FileQuery(text string) (query string, at int, ok bool) {
+	at = strings.LastIndexByte(text, '@')
+	if at < 0 || len(text)-at > 300 {
+		return "", 0, false
+	}
+	query = text[at+1:]
+	if strings.ContainsAny(query, " \t\r\n\"'`<>|*?:;,!()") || strings.ContainsAny(query, "，。；：！？、（）「」《》“”\u3000") {
+		return "", 0, false
+	}
+	if at > 0 {
+		if b := text[at-1]; b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || strings.IndexByte("._-+/@\\", b) >= 0 {
+			return "", 0, false
+		}
+	}
+	return query, at, true
 }
 
 // MatchMentions is the mention list narrowed to query. Claude Code's

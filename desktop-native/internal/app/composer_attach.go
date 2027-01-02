@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -29,7 +30,10 @@ import (
 // PromptInputTextarea's image paste, and PromptInputAttachments' chips
 // (src/components/ai-elements/prompt-input.tsx).
 
-const cmpMaxBytes = 10 << 20 // DEFAULT_MAX_SIZE_MB
+// cmpMaxBytes is the largest picture file that is read and drawn smaller to
+// be sent. It was 10 MB and a larger one was refused, though the same
+// picture pasted went in; a larger one now goes as a file, by its path.
+const cmpMaxBytes = 40 << 20
 
 // cmpMediaType is getFileMediaType: the type by extension.
 func cmpMediaType(name string) string {
@@ -55,6 +59,16 @@ func cmpMediaType(name string) string {
 		return "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 	case ".heic", ".heif", ".avif": // ux_heic.go: not in every system's table
 		return "image/" + ext[1:]
+	// The kinds every chat sees are named here, not by the system's table:
+	// on Windows that is the registry, where any program may write its own
+	// name for .svg (image/svg, image/svg-xml) and make it a picture to
+	// compress, which failed (X: @JcPu121734).
+	case ".svg", ".svgz":
+		return "image/svg+xml"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".png", ".gif", ".webp", ".bmp":
+		return "image/" + ext[1:]
 	}
 	if t := mime.TypeByExtension(ext); t != "" {
 		if i := strings.IndexByte(t, ';'); i >= 0 {
@@ -70,7 +84,7 @@ func cmpMediaType(name string) string {
 // reads; compressing it failed every one with "Failed to attach"
 // (Discord: fyqiao).
 func cmpBitmap(mt string) bool {
-	return strings.HasPrefix(mt, "image/") && mt != "image/svg+xml"
+	return strings.HasPrefix(mt, "image/") && !strings.HasPrefix(mt, "image/svg")
 }
 
 // cmpPickFiles is the paperclip: the system open panel, then processFile
@@ -118,6 +132,9 @@ func (a *App) cmpAddPath(key, path string) {
 		return
 	}
 	mt := cmpMediaType(name)
+	if cmpBitmap(mt) && st.Size() > cmpMaxBytes {
+		mt = "application/octet-stream"
+	}
 	if !cmpBitmap(mt) && (a.rcRemote() || webFileUI) {
 		a.rcAttachFile(key, path, name, mt, st.Size()) // remote chat or browser tab (rc_files.go)
 		return
@@ -128,16 +145,17 @@ func (a *App) cmpAddPath(key, path string) {
 		})
 		return
 	}
-	if st.Size() > cmpMaxBytes {
-		a.update(func() { a.showError(fmt.Sprintf("File %q exceeds 10MB limit", name)) })
-		return
-	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		a.update(func() { a.showError(fmt.Sprintf("Failed to attach %q. Please try again.", name)) })
+		a.update(func() { a.cmpAttachFailed(name) })
 		return
 	}
-	a.cmpAddImage(key, name, data, "image/jpeg", st.Size())
+	a.cmpAddImageOr(key, name, data, "image/jpeg", st.Size(), path)
+}
+
+// cmpAttachFailed says that the file of this name was not attached.
+func (a *App) cmpAttachFailed(name string) {
+	a.showError(i18n.T("chat.attachFailedToast", "Couldn't attach {{name}}. Please try again.", "name", name))
 }
 
 // cmpAddImage is compressAndUploadImage: down to 2000×2000 at most (a
@@ -145,6 +163,14 @@ func (a *App) cmpAddPath(key, path string) {
 // mediaType is what the draft records (a drop says image/jpeg, a paste
 // keeps the clipboard's type).
 func (a *App) cmpAddImage(key, name string, data []byte, mediaType string, size int64) {
+	a.cmpAddImageOr(key, name, data, mediaType, size, "")
+}
+
+// cmpAddImageOr is cmpAddImage of the file at path ("": of no file). One
+// whose type says image and whose bytes nothing here can draw (a Photoshop
+// or CAD file, a format the system has no codec for) goes as a document,
+// like any other file, where it used to be refused.
+func (a *App) cmpAddImageOr(key, name string, data []byte, mediaType string, size int64, path string) {
 	cl := a.client
 	if cl == nil {
 		return
@@ -153,7 +179,7 @@ func (a *App) cmpAddImage(key, name string, data []byte, mediaType string, size 
 	a.update(func() { ph = a.ux24Placeholder(key, name, mediaType, size) })
 	fail := func() {
 		a.update(func() {
-			a.showError(fmt.Sprintf("Failed to attach %q. Please try again.", name))
+			a.cmpAttachFailed(name)
 			a.ux24Failed(key) // before the removal could send without it
 			if ph != nil {
 				a.cmpRemoveAtt(key, ph.id)
@@ -171,7 +197,17 @@ func (a *App) cmpAddImage(key, name string, data []byte, mediaType string, size 
 		}
 		parts, err := d1CompressSlices(data)
 		if err != nil {
-			fail() // not an image it can read: retrying would not help
+			if path == "" {
+				fail() // not an image it can read: retrying would not help
+				return
+			}
+			const doc = "application/octet-stream"
+			if a.rcRemote() || webFileUI {
+				a.rcAttachFile(key, path, name, doc, size) // its chip first: a held send waits for it
+				a.update(func() { a.cmpRemoveAtt(key, ph.id) })
+				return
+			}
+			a.update(func() { a.ux24Replace(key, ph, []*cmpAtt{{name: name, mediaType: doc, size: size, filePath: path}}) })
 			return
 		}
 		a.cmpUploadParts(cl, key, &ph, name, mt, size, parts)
@@ -338,7 +374,8 @@ func (a *App) cmpPaste(svc ui.Services, key, text string) bool {
 		return a.sessionLinkPaste(key, text)
 	}
 	// w4_composer.go: any image/* the clipboard holds, else its PNG.
-	mt, data, ok := w4ClipImage(svc.ClipboardFormats(), func(f transfer.Format) ([]byte, error) {
+	formats := svc.ClipboardFormats()
+	mt, data, ok := w4ClipImage(formats, func(f transfer.Format) ([]byte, error) {
 		return svc.ReadClipboardData(f).Read(f)
 	})
 	name := "image.png"
@@ -347,6 +384,13 @@ func (a *App) cmpPaste(svc ui.Services, key, text string) bool {
 	} else {
 		var err error
 		if data, err = svc.ReadClipboardData(transfer.PNG).Read(transfer.PNG); err != nil || len(data) == 0 {
+			// A picture is there and can't be had: said, where the key seemed
+			// to do nothing (GitHub: #1351).
+			if slices.ContainsFunc(formats, func(f transfer.Format) bool { return strings.HasPrefix(string(f), "image/") }) {
+				log.Printf("paste: the clipboard's picture %q: %v", formats, err)
+				a.showError(i18n.T("chat.pasteImageUnreadable", "Couldn't read the picture on the clipboard. Save it as a file and attach that."))
+				return true
+			}
 			return false
 		}
 		mt = "image/png"

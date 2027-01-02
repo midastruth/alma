@@ -32,6 +32,8 @@ You don't need the panel open first: `alma iab goto <url>` (or the `BrowserOpen`
 
 **Show your work.** When you build or change something the user can only judge in a browser — a web app on a dev server, an HTML page, a static or docs site, a Storybook, a chart — open the result with `alma iab goto <url>` as the last step (`alma preview start` from the artifact-sidebar skill serves a project or a plain HTML file and prints the URL). Do not hand the user a URL or tell them to open a tab, and never use the OS browser (`open …`) for it.
 
+**On a server without the desktop app** (`alma-server`) the same commands drive the server's own Chromium. Nobody sees that window: show a page with `alma iab screenshot`, and don't ask the user to sign in on it. Sign-ins are kept between runs. If a command says that there is no browser, pass on what it says to install.
+
 ### Core workflow: Navigate → inspect → interact → re-check
 
 ```bash
@@ -360,7 +362,7 @@ pinchtab action --batch '[{"kind":"fill","ref":"e1","value":"user@example.com"},
 
 Their everyday browser (Chrome, Edge or another Chromium browser with Alma's extension), signed in to the sites they are signed in to.
 
-**You work in tabs of your own.** They open behind the tab the user is looking at, in your own tab group ("Alma", or "Alma 2" and on beside other agents), so the user goes on using their browser undisturbed. Naming one of the user's own tabs opens its page in a tab of yours, signed in the same; theirs is left alone. Leave the tabs that `tabs` marks `~` to the agents working in them. `--front` shows a tab to the user: only when they asked to see it.
+**You work in tabs of your own.** They open behind the tab the user is looking at, in your own tab group ("Alma", or "Alma 2" and on beside other agents), so the user goes on using their browser undisturbed. Naming one of the user's own tabs opens its page in a tab of yours, signed in the same; theirs is left alone. Leave the tabs that `tabs` marks `~` to the agents working in them. `--front` shows a tab to the user: only when they asked to see it. Your tabs are silent until the user looks at them, so open what they want to hear or watch with `--front`. A tab or window a page opens by itself goes into your group, and the answer names it: `use` it to go on there.
 
 ```bash
 alma browser open example.com/orders     # a tab of yours; answers with the page and its refs

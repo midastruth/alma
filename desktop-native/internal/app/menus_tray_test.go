@@ -73,38 +73,26 @@ func TestMenusTrayIconSelection(t *testing.T) {
 	}
 }
 
-// A template is alpha only and its ink is white on a dark bar: the portrait
-// for that bar has a lit face with eyes cut out of it, the one for a light bar
-// a clear face with eyes of ink (X: @hyou_yhb, whose dark menu bar showed a
-// black face in white hair). Both are 36 pixels tall, the 18 points mygo
-// shows on a Retina display; 32 came out blurred.
-func TestMenusTrayFaceReadsOnBothBars(t *testing.T) {
-	for _, tc := range []struct {
-		name            string
-		data            []byte
-		hair, face, eye bool // whether each is ink
-	}{
-		{"light bar", menusTrayTemplate, true, false, true},
-		{"dark bar", menusTrayTemplateDark, true, true, false},
-	} {
-		img, err := png.Decode(bytes.NewReader(tc.data))
+// This fork's tray mark is omalchemy's (scripts/omalchemy/icons.py): a solid
+// block with an arrow cut out, so one shape reads on a light and a dark bar.
+// Both files are 36 pixels tall, the 18 points mygo shows on a Retina display.
+func TestMenusTrayMarkReadsOnBothBars(t *testing.T) {
+	for name, data := range map[string][]byte{"light bar": menusTrayTemplate, "dark bar": menusTrayTemplateDark} {
+		img, err := png.Decode(bytes.NewReader(data))
 		if err != nil {
-			t.Fatalf("%s: %v", tc.name, err)
+			t.Fatalf("%s: %v", name, err)
 		}
 		if b := img.Bounds(); b.Dx() != 36 || b.Dy() != 36 {
-			t.Errorf("%s: %dx%d pixels, want 36x36", tc.name, b.Dx(), b.Dy())
+			t.Errorf("%s: %dx%d pixels, want 36x36", name, b.Dx(), b.Dy())
 		}
 		for _, p := range []struct {
 			what string
 			x, y int
 			ink  bool
-		}{
-			{"hair", 18, 6, tc.hair}, {"face", 20, 28, tc.face},
-			{"left eye", 11, 20, tc.eye}, {"right eye", 22, 19, tc.eye},
-		} {
+		}{{"block", 12, 18, true}, {"side", 24, 26, true}, {"arrow", 20, 13, false}, {"corner", 1, 1, false}} {
 			_, _, _, a := img.At(p.x, p.y).RGBA()
 			if a >>= 8; (a > 160) != p.ink || a > 95 && a <= 160 {
-				t.Errorf("%s: %s has alpha %d, want ink %v", tc.name, p.what, a, p.ink)
+				t.Errorf("%s: %s has alpha %d, want ink %v", name, p.what, a, p.ink)
 			}
 		}
 	}

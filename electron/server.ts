@@ -39,6 +39,7 @@ import { isStreamTerminationError } from './stream-termination';
 import { ANNOUNCED_NUDGE, announcedNextStep, MAX_ANNOUNCED_CONTINUES } from './announced-next-step';
 import { CompletionRecovery } from './completionRecovery';
 import {
+    deliverEndResource,
     mergeEndResources,
     parseThreadFileDelivery,
     prepareThreadFileResource,
@@ -47,7 +48,7 @@ import {
     ThreadFileDeliveryError,
 } from './threadFileDelivery';
 import { noticesForModel, parseThreadNotice, threadNoticeMessage, threadNoticeNoContext, ThreadNoticeError } from './threadNotice';
-import { lastReplyOnPath, parseThreadSend, stoppedReplyMetadata, threadRunStatus, threadSendContext, ThreadSendError, TurnOutcomeLog, type ThreadActivity, type ThreadSendEffort } from './threadFanout';
+import { lastReplyOnPath, lastSaidOnPath, parseThreadSend, stoppedReplyMetadata, threadRunStatus, threadSendContext, ThreadSendError, TurnOutcomeLog, type ThreadActivity, type ThreadSendEffort } from './threadFanout';
 import { isUserParticipation, messageOriginMetadata } from '../shared/lib/conversationTime';
 import { isRecoveryInjected } from '../shared/lib/recoveryMessage';
 import { isSilentReply, isWholeNoOutputSentinel } from '../shared/lib/noOutputReply';
@@ -55,7 +56,7 @@ import { normalizeReplyTo, replyOrCitesContextText, withNormalizedReplyTo } from
 import { normalizeVoiceNote, voiceOf, voiceReplyPolicy, withNormalizedVoice, type VoiceNote } from './personal/voiceNote';
 import { prepareVoiceAudio } from './personal/voiceAudio';
 import { isHerdrFollowUpThread } from './personal/herdrFollowUp';
-import { isAgentSideChat } from './agent-side-chat';
+import { askedSideChat, isAgentSideChat } from './agent-side-chat';
 import { isBotLaneThread, notBotLaneSql } from './bot-lane';
 import { stripMarkdownForSpeech } from './tts/sherpa/text-clean';
 import { forgetAllTeamClues, forgetTeamMessageClues, indexTeamMentionClues, teamPostCluesCurrent, type TeamPostForClues } from './references/teamTimeClues';
@@ -209,6 +210,7 @@ import { CODING_AGENTS as LEAD_CODING_AGENTS, HANDOFF_SUMMARY_SYSTEM, parseRef a
 import { sessionCost } from './legion/cost';
 import { sysInfo } from './legion/sysinfo';
 import { registerHerdrComputerRoutes } from './herdr/computers';
+import { HerdrProjectIcons, squareIcon } from './herdr/project-icon';
 import { HERDR_REMOTE_PREFIX, handleHerdrRemoteSocket, registerHerdrRemoteRoutes } from './herdr-remote';
 import { agentInstalled, defaultHerdrAgent } from './herdr/default-agent';
 import { installedAgentKinds } from './herdr/installed-agents';
@@ -295,6 +297,7 @@ import {
     parseProjectConfig,
 } from './projectCard';
 import { additionalPathsForWorkspacePath, registerProjectFolderRoutes } from './projectFolders';
+import { findSameFolder } from './sameFolder';
 import { consultDigestForDraft, emptyAnswerError, registerProjectCardConsultRoutes, resolveConsultModel } from './projectCardConsult';
 import { registerEmailGoBridge, registerEmailRoutes } from './channels/email-api';
 import { registerSupportRoutes } from './support/support-api';
@@ -388,6 +391,7 @@ import {
     type AcpLanguageModelLike,
     type AcpSessionResponseLike,
 } from './acp-session-model';
+import { codexEphemeral, isCronThread } from './codex-ephemeral';
 import { isCodexAcpCommand, readCodexCatalog, withCodexCatalog } from './codex-model-catalog';
 import { acpMappedModelIds, resolveAcpProxyModel } from './acp-proxy-model';
 import { acpReplayBudgetBytes, acpReplayBudgetTokens, boundAcpReplayMessages } from './acp-replay-budget';
@@ -395,7 +399,7 @@ import { extractTrailingAcpNotices, setAcpPendingNotices } from './acp-system-pr
 import type { LanguageModelV3 } from '@ai-sdk/provider';
 import { acpSummaryLanguageModelV3 } from './acp-summary-model';
 import { handoffGoTurn } from './go-turn-handoff';
-import { resolveAcpLaunch, buildAcpEnv, getAcpInstallHint, acpInitTimeoutMs, purgeAcpNpxCache, codexAcpAuthMethodId, isAgyCommand, acpAgentModelId, acpAgentKeyEnv, acpAuthMethodFor, withAcpUserEnv } from './acp-launch';
+import { resolveAcpLaunch, buildAcpEnv, getAcpInstallHint, acpInitTimeoutMs, purgeAcpNpxCache, codexKeyLaunch, isAgyCommand, acpAgentModelId, acpAgentKeyEnv, acpAuthMethodFor, withAcpUserEnv } from './acp-launch';
 import { AcpAgentSpawnError, acpErrorMessage, acpStartupFailureText, acpStreamError, watchAcpAgentExit } from './acp-startup-error';
 import { claudeCodeExecutableOverrides } from './acp-claude-executable';
 import { disposeAcpProvider } from './acp-dispose';
@@ -477,8 +481,9 @@ const openaiNetworkFetch = wrapFetchWithOpenAIStreamFix(networkFetch);
  */
 const isOpenAIImageModelId = (modelId: string): boolean => /^(?:chatgpt-image|gpt-image)/i.test(modelId.slice(modelId.lastIndexOf('/') + 1));
 import { parseStoredSettings } from './services/storedSettings';
-import { ThreadAutoArchiver, AUTO_ARCHIVE_CANDIDATES_SQL, autoArchiveDays, revivePatch, type AutoArchiveCandidate } from './thread-auto-archive';
+import { ThreadAutoArchiver, AUTO_ARCHIVE_CANDIDATES_SQL, autoArchiveDays, followUpPatch, revivePatch, type AutoArchiveCandidate } from './thread-auto-archive';
 import { withSessionHeaders } from './custom-session-headers';
+import { withCustomUserAgent } from './services/customUserAgent';
 import { applyLeadStatusCascade, leadArchivePatch, normalizedGtdStatus, wouldCreateLeadCycle, type LeadCascadeStore } from './lead-status-cascade';
 import { botTurnCue, endsOnUser, isBotPerspectiveTurn, projectBotPerspective } from './bot-perspective';
 import { resolveWorktreesDir, setWorktreesDirSettingSource, worktreesDirOverride, worktreesDirSetting } from './worktrees-dir';
@@ -581,7 +586,7 @@ import { embedderOf, fetchMagpieEmbedders, storedEmbeds } from './magpie-embedde
 import { applyGatewayModelHints, firstOfEachId, gatewayListHeaders, gatewayModelApiFormat, gatewayModelName, isMagpieProvider, resolveCustomApiFormat } from './gateway-model-hints';
 import { modelDisplayName } from './model-display-name';
 import { imagePromptOf } from './image-prompt';
-import { startGatewayLimitsRefresh } from './gateway-limits-refresh';
+import { magpieProviderChanged, startGatewayLimitsRefresh } from './gateway-limits-refresh';
 import { withInferredReasoningLevels } from './reasoning-levels';
 import { DEEPSEEK_REASONING_LEVELS, createDeepSeekLanguageModel } from './deepseek-language-model';
 import { withUniversalMultimodalInput } from './multimodal-input';
@@ -614,6 +619,7 @@ import { goToolAnalysisOn, useGoToolAnalysis } from './go-tool-analysis';
 import { goTitleOn, scheduleTitleInGo, useGoTitle } from './go-title';
 import { generateSlugInGo, useGoSlug } from './go-slug';
 import { createSnapshotInGo, useGoSnapshot } from './go-snapshot';
+import { notModified, rangeStands, validatorHeaders } from './file-validators';
 import { folderAnswers, silentFolderText } from './folder-answers';
 import { goBridgeFetch, useGoCallFrame } from './go-call-frame';
 import { NotifyingMap, logPluginGate, pluginsInTurn } from './go-turn-entry';
@@ -621,6 +627,7 @@ import { compareGoHead, type GoPrepareHead, type GoPreparePiece } from './go-pre
 import { createAutoWorktreeInGo, useGoWorktree } from './go-worktree';
 import { generateImageInGo, useGoImageGen, type GoImageBranch } from './go-image-gen';
 import { autoSkills, gateSkillTool, searchableBuiltins } from './turn-skill-gate';
+import { isClaudeModel, isPlainChat } from './plainChat';
 import { goSkillAnalysisOn, useGoSkillAnalysis } from './go-skill-analysis';
 import { goMemoryRetrievalOn, retrieveMemoriesInGo, useGoMemoryRetrieval, type MemoryRetrievalProgress } from './go-memory-retrieval';
 import { formatMcpMemories, mcpMemorySearch, mcpMemoryServer, threadProjectFolder } from './mcpMemory';
@@ -767,7 +774,7 @@ const WHISPER_HEADERS_TIMEOUT_MS = 20_000;
 // Copilot account ids name files under userData/.copilot_accounts.
 const COPILOT_ACCOUNT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 import { platformSkillOffered, skillsManager, type Skill } from './skills/skillsManager';
-import { userNamedSkill } from './skills/manualSkills';
+import { turnNamedSkillIds, userNamedSkill } from './skills/manualSkills';
 import { pluginManager } from './plugins';
 import { hooksManager } from './hooks/hooksManager';
 import { themeManager } from './plugins/themeManager';
@@ -823,6 +830,7 @@ import { writeConversationFile } from './conversationFile';
 import { PersonalAgent, getPersonalAgent, personalStateDir, setPersonalAgent, type PersonalHost } from './personal/personalAgent';
 import { GoPersonalAgent, personalHostOp, type PersonalAgentApi } from './personal/goBridge';
 import { postPersonalNotice } from './personal/notice';
+import { isBackgroundSource } from './personal/policy';
 import {
     parseNewChatReasoningEffort,
     resolveNewThreadReasoningEffort,
@@ -831,6 +839,7 @@ import {
 import { ackReactions } from '../shared/lib/messageReactions';
 import { registerPersonalRoutes } from './personal/routes';
 import { todayMessageOf } from './personal/today';
+import { answersOthers, OTHERS_HINT, othersMessageIds } from './personal/othersWords';
 import { latestUserText, pickReplyTarget, repeatedReply } from './personal/replyTarget';
 import { builtinCoderChosen, codingGoesToHerdr, endedOnCompletion, finalReplyText, withoutPersonalVoice } from './personal/policy';
 import { mobileRelayLogFile, relayLog, setMobileRelayLogDir } from './mobile-relay-log';
@@ -877,7 +886,7 @@ import { recordRouteTable, writeRouteTable } from './route-table';
 import { sendToPluginChannel, setChannelBridge } from './plugins/channels';
 import { attachPluginUIHostSocket, cancelPluginUIProgress, PLUGIN_UI_HOST_PATH, PLUGIN_UI_HOST_VERSION } from './plugins/uiHost';
 import { providerRegistry } from './plugins/providerRegistry';
-import { noTeamModelNotice, pickAutomatedTurnModel } from './automated-turn-model';
+import { modelMightStillAnswer, noTeamModelNotice, pickAutomatedTurnModel } from './automated-turn-model';
 import { cancelPrompt as cancelSignInPrompt, completeCallback as completeSignInCallback, listPrompts as listSignInPrompts } from './plugins/remoteSignIn';
 import { copilotService, COPILOT_REQUEST_HEADERS, createCopilotFetch } from './copilot-service';
 import { claudeSubscriptionService } from './claude-subscription-service';
@@ -1268,7 +1277,7 @@ const InlineVideoExtensions: Record<string, string> = {
 };
 
 // Stream resilience constants
-const STREAM_INACTIVITY_TIMEOUT_MS = 60_000; // 60 seconds with no LLM streaming data → abort (paused during tool execution)
+const STREAM_INACTIVITY_TIMEOUT_MS = 60_000; // the base of the stream's idle limits (stream-idle-timeout.ts)
 // Whole-turn backstop while a tool runs with no stream output. Kept ABOVE the
 // per-tool wall-clock timeout in tools/toolHooks.ts (default 5 min) so a hung
 // tool fails into a model-readable error result (turn continues) BEFORE this
@@ -1371,6 +1380,24 @@ function userIsAtDesk(): boolean {
     }
 }
 
+/**
+ * What a notification of this conversation is titled: whoever answers in the
+ * personal agent's main one (Alma, or the name she was given), the
+ * conversation's own title everywhere else (X: @T_t__biu). Go's
+ * notificationTitle.
+ */
+function notificationTitle(threadId: string): string {
+    if (getPersonalAgent()?.mainThreadId() !== threadId) {
+        return databaseService.getThreadById(threadId)?.title?.trim() || 'Alma';
+    }
+    try {
+        const row = databaseService.getSqlite()?.prepare('SELECT name FROM bots WHERE is_default = 1 LIMIT 1').get() as { name?: string } | undefined;
+        return row?.name?.trim() || 'Alma';
+    } catch {
+        return 'Alma';
+    }
+}
+
 function firePhoneReplyNotification(threadId: string, title: string, body: string): void {
     if (!mobilePush || !mobilePush.hasDevices) return;
     if (userIsAtDesk()) return;
@@ -1381,8 +1408,7 @@ function firePhoneReplyNotification(threadId: string, title: string, body: strin
 function firePhoneQuestionNotification(threadId: string, requestId: string, header: string, question: string): void {
     if (!mobilePush || !mobilePush.hasDevices) return;
     if (userIsAtDesk()) return;
-    const thread = databaseService.getThreadById(threadId);
-    const title = thread?.title?.trim() || 'Alma';
+    const title = notificationTitle(threadId);
     const body = [header.trim(), question.trim()].filter(Boolean).join(' — ') || 'Alma has a question for you';
     const frame = mobilePush.notify({ threadId, title, body, kind: 'question', data: { requestId } });
     if (frame) console.info('[QuestionNotification] phone push queued', { threadId, requestId });
@@ -1474,8 +1500,7 @@ function fireBackgroundReplyNotification(threadId: string, messageStorageId: str
         // Alma restating the reply she just sent (personal main chat): the
         // clients hide it, so nobody is buzzed for it either.
         if (getPersonalAgent()?.repeatOf(threadId, messageStorageId)) return;
-        const thread = databaseService.getThreadById(threadId);
-        const title = thread?.title?.trim() || 'Alma';
+        const title = notificationTitle(threadId);
 
         // The phone: a reply that finished while nobody was at this Mac. The
         // same text as the desktop toast, delivered through the relay + APNs.
@@ -3257,7 +3282,7 @@ class StreamingDeltaTracker {
             }
 
             // Tool parts: compare input strings by length, state by identity
-            if (c.type?.startsWith?.('tool-') && p.type === c.type) {
+            if ((c.type?.startsWith?.('tool-') || c.type === 'dynamic-tool') && p.type === c.type) {
                 const prevInputLens = p.inputLens;
                 const currInput = c.input || {};
 
@@ -3538,14 +3563,9 @@ class StreamingDeltaTracker {
 // Global delta tracker instance
 const streamingDeltaTracker = new StreamingDeltaTracker();
 
-/** Check if a thread is a cron job thread (by metadata flag or legacy title prefix) */
-function isCronThread(t: { title: string; metadata: any }): boolean {
-    return !!(t.metadata as any)?.isCron || t.title.startsWith('⏰ Cron:');
-}
-
-/** Kept out of the thread list: cron runs and herdr follow-ups. */
+/** Kept out of the thread list: cron runs the person never wrote in, and herdr follow-ups. */
 function isListHidden(t: { title: string; metadata: any }): boolean {
-    return isCronThread(t) || isHerdrFollowUpThread(t);
+    return (isCronThread(t) && !(t.metadata as any)?.cronFollowUp) || isHerdrFollowUpThread(t);
 }
 
 // Go server bridge (server-go/): read once, and kept out of every child
@@ -4910,6 +4930,8 @@ export class APIServer {
     private leadTurnForGo: ((threadId: string, text: string) => Promise<'started' | 'busy' | 'failed'>) | null = null;
     private notificationWatcher: MacNotificationWatcher | null = null;
     private threadArchiver: ThreadArchiver | null = null;
+    /** Chats deleted before the archiver was up. */
+    private archivesToForget: string[] = [];
     private activityRecorderService: ActivityRecorderService | null = null;
     private activityStore: ActivityStore | null = null;
     private activityAnalyzer: ActivityAnalyzer | null = null;
@@ -5296,6 +5318,12 @@ export class APIServer {
                     this.deniedAcpToolCallIds.set(threadId, new Set());
                 }
                 this.deniedAcpToolCallIds.get(threadId)!.add(toolCallId);
+                // The running stream saves its own copy of the step, which would end as
+                // "no result was recorded" when the agent says nothing more of it.
+                recordSideChannelToolResult(toolCallId, {
+                    output: `Permission denied (${typeof output === 'string' ? output : 'Permission denied'})`,
+                    isError: true,
+                });
             }
 
             // The running stream rewrites the stored row from its own copy of the
@@ -8263,7 +8291,7 @@ export class APIServer {
                         throw new ThreadFileDeliveryError(409, 'File delivery message is unavailable');
                     }
                     const updated = databaseService.updateMessageMetadata(messageId, {
-                        endResources: mergeEndResources(current.metadata?.endResources, [resource]),
+                        endResources: deliverEndResource(current.metadata?.endResources, resource),
                     });
                     if (!updated) throw new ThreadFileDeliveryError(409, 'File delivery message is unavailable');
                     this.broadcastThreadSync('message_updated', this.enrichMessageForBroadcast(updated));
@@ -9791,12 +9819,6 @@ Write it in the same language as the user's message (or the agent's reply if the
             swarms.start();
         }
         // Leads: a conversation directing threads in Alma and in herdr, here and on other computers (docs/lead.md).
-        const textOf = (parts: unknown): string =>
-            (Array.isArray(parts) ? parts : [])
-                .filter((p): p is { type: string; text: string } => !!p && (p as { type?: unknown }).type === 'text' && typeof (p as { text?: unknown }).text === 'string')
-                .map(p => p.text)
-                .join('\n')
-                .trim();
         const leadsFile = path.join(app?.getPath ? app.getPath('userData') : process.cwd(), 'leads', 'leads.json');
         // A lead's report turn; Go asks for it (/__alma_go/lead-host) when it cannot start one itself.
         const leadTurn = async (threadId: string, text: string): Promise<'started' | 'busy' | 'failed'> => {
@@ -9893,18 +9915,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                     const t = databaseService.getThreadById(threadId);
                     if (!t) return null;
                     const activePath = Array.isArray(t.metadata?.activePath) ? (t.metadata.activePath as string[]) : [];
-                    const out: { role: string; text: string }[] = [];
-                    for (let i = activePath.length - 1; i >= 0 && out.length < limit; i--) {
-                        const row = databaseService.getMessageById(activePath[i]) as
-                            | { parentToolCallId?: string | null; message?: { role?: string; parts?: unknown } | null }
-                            | undefined;
-                        if (!row || row.parentToolCallId) continue;
-                        const role = row.message?.role;
-                        if (role !== 'user' && role !== 'assistant') continue;
-                        const text = textOf(row.message?.parts);
-                        if (text) out.push({ role, text });
-                    }
-                    return out.reverse();
+                    return lastSaidOnPath(activePath, id => databaseService.getMessageById(id) as any, limit);
                 },
                 leadTurn,
                 notice: (threadId, text) => {
@@ -11362,6 +11373,7 @@ Write it in the same language as the user's message (or the agent's reply if the
 
             // Broadcast provider creation to all connected clients
             this.broadcastProviderSync('provider_created', newProvider);
+            magpieProviderChanged(newProvider);
 
             res.status(201).json(publicProvider(newProvider));
         } catch (error) {
@@ -11416,6 +11428,7 @@ Write it in the same language as the user's message (or the agent's reply if the
 
             // Broadcast provider update to all connected clients
             this.broadcastProviderSync('provider_updated', updatedProvider);
+            magpieProviderChanged(updatedProvider);
 
             res.json(publicProvider(updatedProvider));
         } catch (error) {
@@ -11505,38 +11518,24 @@ Write it in the same language as the user's message (or the agent's reply if the
                                     OPENAI_BASE_URL: linkedProv.baseURL || 'https://api.openai.com/v1',
                                 };
                             }
-                        } else {
-                            // No linked provider — try reading key from ~/.codex/auth.json
-                            try {
-                                const codexAuthPath = path.join(os.homedir(), '.codex', 'auth.json');
-                                if (fs.existsSync(codexAuthPath)) {
-                                    const codexAuth = JSON.parse(fs.readFileSync(codexAuthPath, 'utf-8'));
-                                    const codexKey = codexAuth.OPENAI_API_KEY || codexAuth.CODEX_API_KEY;
-                                    if (codexKey) {
-                                        (acpOptions as unknown as Record<string, unknown>).authMethodId = codexAuth.CODEX_API_KEY
-                                            ? 'codex-api-key'
-                                            : 'openai-api-key';
-                                        (acpOptions as unknown as Record<string, unknown>).env = {
-                                            ...(codexAuth.OPENAI_API_KEY ? { OPENAI_API_KEY: codexAuth.OPENAI_API_KEY } : {}),
-                                            ...(codexAuth.CODEX_API_KEY ? { CODEX_API_KEY: codexAuth.CODEX_API_KEY } : {}),
-                                        };
-                                    }
-                                }
-                            } catch {
-                                // Ignore - will fall through to timeout with helpful error
-                            }
                         }
+                        // Not linked: Codex runs on its own login. A key in ~/.codex/auth.json needs
+                        // no sign-in, and one would write over the ChatGPT login beside it.
                     } else if (acpAuthMethodFor(provider.acpCommand, provider.acpAuthMethodId)) {
                         (acpOptions as unknown as Record<string, unknown>).authMethodId = acpAuthMethodFor(provider.acpCommand, provider.acpAuthMethodId);
                     }
                     // Augment the env with PATH / isolated npm cache (for the npx fallback)
                     // on top of any auth env set above, so an un-installed agent still launches.
-                    (acpOptions as unknown as Record<string, unknown>).authMethodId = codexAcpAuthMethodId(
+                    const testKey = codexKeyLaunch(
+                        !!provider.acpApiProviderId,
                         (acpOptions as unknown as Record<string, unknown>).authMethodId as string | undefined,
                         resolvedSpawn.command,
-                        resolvedSpawn.args
+                        resolvedSpawn.args,
+                        withAcpUserEnv((acpOptions as unknown as Record<string, unknown>).env as Record<string, string | undefined> | undefined, provider.acpEnv)
                     );
-                    const testApiEnv = withAcpUserEnv((acpOptions as unknown as Record<string, unknown>).env as Record<string, string | undefined> | undefined, provider.acpEnv);
+                    (acpOptions as unknown as Record<string, unknown>).authMethodId = testKey.authMethodId;
+                    (acpOptions as unknown as Record<string, unknown>).args = testKey.args;
+                    const testApiEnv = testKey.env;
                     (acpOptions as unknown as Record<string, unknown>).env = {
                         ...buildAcpEnv(resolvedSpawn.command, testApiEnv, resolvedSpawn.args),
                         ...(await claudeCodeExecutableOverrides(resolvedSpawn.command, resolvedSpawn.args, { env: testApiEnv })),
@@ -12040,6 +12039,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                     authMethodId: shouldSkipAuth ? undefined : acpAuthMethodFor(acpCommand, provider.acpAuthMethodId),
                     // The turn's env, so this reuses the thread's agent instead of restarting it.
                     apiProviderEnv: withAcpUserEnv(acpAgentKeyEnv(acpCommand, provider.apiKey), provider.acpEnv),
+                    ephemeral: codexEphemeral(provider, threadId),
                 };
             };
 
@@ -12865,7 +12865,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                                     .filter((item): item is { id: string } => typeof item?.id === 'string' && item.id.length > 0)
                                     .map(async item => {
                                         // A model the gateway passes Responses through for goes on Responses (resolveCustomApiFormat).
-                                        const apiFormat = provider.apiFormat === 'anthropic' ? undefined : gatewayModelApiFormat(item);
+                                        const apiFormat = provider.apiFormat === 'anthropic' ? undefined : gatewayModelApiFormat(item, { magpie: isMagpieProvider(provider) });
                                         return {
                                             id: item.id,
                                             name: gatewayModelName(item, item.id),
@@ -13249,10 +13249,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                                 }
                             }
                         } else if (provider.acpCommand === 'codex-acp') {
-                            // Codex ACP requires authentication via authMethodId + env vars.
-                            // Without auth, session/new hangs indefinitely causing timeout.
-                            // Interactive auth methods (e.g. "chatgpt" OAuth) cannot work headless,
-                            // so we always use "openai-api-key" with the key from linked provider or ~/.codex/auth.json.
+                            // A linked provider's key goes along with the launch (codexKeyLaunch).
                             if (provider.acpApiProviderId) {
                                 const linkedProv = databaseService.getProviderByIdFromDatabaseOnly(provider.acpApiProviderId);
                                 if (linkedProv?.apiKey) {
@@ -13262,28 +13259,9 @@ Write it in the same language as the user's message (or the agent's reply if the
                                         OPENAI_BASE_URL: linkedProv.baseURL || 'https://api.openai.com/v1',
                                     };
                                 }
-                            } else {
-                                // No linked provider — try reading key from ~/.codex/auth.json
-                                try {
-                                    const codexAuthPath = path.join(os.homedir(), '.codex', 'auth.json');
-                                    if (fs.existsSync(codexAuthPath)) {
-                                        const codexAuth = JSON.parse(fs.readFileSync(codexAuthPath, 'utf-8'));
-                                        const codexKey = codexAuth.OPENAI_API_KEY || codexAuth.CODEX_API_KEY;
-                                        if (codexKey) {
-                                            console.log('[ACP] Using API key from ~/.codex/auth.json for model discovery');
-                                            (acpDiscoverOptions as unknown as Record<string, unknown>).authMethodId = codexAuth.CODEX_API_KEY
-                                                ? 'codex-api-key'
-                                                : 'openai-api-key';
-                                            (acpDiscoverOptions as unknown as Record<string, unknown>).env = {
-                                                ...(codexAuth.OPENAI_API_KEY ? { OPENAI_API_KEY: codexAuth.OPENAI_API_KEY } : {}),
-                                                ...(codexAuth.CODEX_API_KEY ? { CODEX_API_KEY: codexAuth.CODEX_API_KEY } : {}),
-                                            };
-                                        }
-                                    }
-                                } catch {
-                                    console.log('[ACP] Could not read ~/.codex/auth.json, skipping');
-                                }
                             }
+                            // Not linked: Codex runs on its own login. A key in ~/.codex/auth.json needs
+                            // no sign-in, and one would write over the ChatGPT login beside it.
                         } else if (acpAuthMethodFor(provider.acpCommand, provider.acpAuthMethodId)) {
                             // Other ACP agents: pass configured authMethodId
                             (acpDiscoverOptions as unknown as Record<string, unknown>).authMethodId = acpAuthMethodFor(provider.acpCommand, provider.acpAuthMethodId);
@@ -13293,16 +13271,19 @@ Write it in the same language as the user's message (or the agent's reply if the
                             const o = acpDiscoverOptions as unknown as Record<string, unknown>;
                             o.env = { ...((o.env as Record<string, string>) ?? {}), ...agentKeyEnv };
                         }
-                        // Zed's auth ids → the adapter's own (@agentclientprotocol/codex-acp).
                         const discoverOpts = acpDiscoverOptions as unknown as Record<string, unknown>;
-                        discoverOpts.authMethodId = codexAcpAuthMethodId(
+                        const discoverKey = codexKeyLaunch(
+                            !!provider.acpApiProviderId,
                             discoverOpts.authMethodId as string | undefined,
                             resolvedSpawn.command,
-                            resolvedSpawn.args
+                            resolvedSpawn.args,
+                            withAcpUserEnv(discoverOpts.env as Record<string, string | undefined> | undefined, provider.acpEnv)
                         );
+                        discoverOpts.authMethodId = discoverKey.authMethodId;
+                        discoverOpts.args = discoverKey.args;
                         // Augment env with PATH / isolated npm cache (for the npx fallback)
                         // on top of any auth env set above.
-                        const discoverApiEnv = withAcpUserEnv((acpDiscoverOptions as unknown as Record<string, unknown>).env as Record<string, string | undefined> | undefined, provider.acpEnv);
+                        const discoverApiEnv = discoverKey.env;
                         (acpDiscoverOptions as unknown as Record<string, unknown>).env = {
                             ...buildAcpEnv(resolvedSpawn.command, discoverApiEnv, resolvedSpawn.args),
                             ...(await claudeCodeExecutableOverrides(resolvedSpawn.command, resolvedSpawn.args, { env: discoverApiEnv })),
@@ -13546,7 +13527,12 @@ Write it in the same language as the user's message (or the agent's reply if the
                                   ? `Command "${provider.acpCommand}" not found. Please install it first.`
                                   : `Failed to discover ACP models: ${errorMessage}`,
                             details:
-                                isCommandNotFound || isTimeout ? `Run: ${installCmd}` : 'Make sure the ACP command is installed and accessible in your PATH',
+                                isCommandNotFound || isTimeout
+                                    ? `Run: ${installCmd}`
+                                    : // The agent started and said so: it is installed, only not signed in.
+                                      errorMessage.includes('Authentication required')
+                                      ? `Sign in to "${command}" in a terminal, or enter its API key here`
+                                      : 'Make sure the ACP command is installed and accessible in your PATH',
                         });
                     }
                     break;
@@ -13794,6 +13780,7 @@ Write it in the same language as the user's message (or the agent's reply if the
 
             // Broadcast provider update to all connected clients
             this.broadcastProviderSync('provider_updated', updatedProvider);
+            magpieProviderChanged(updatedProvider);
 
             res.json(publicProvider(updatedProvider));
         } catch (error) {
@@ -13938,7 +13925,11 @@ Write it in the same language as the user's message (or the agent's reply if the
                     // Path-based routing: /proxy/{providerId}/v1/responses
                     // Use proxy base URL; the proxy will forward to the linked provider.
                     apiProviderEnv = {
-                        OPENAI_BASE_URL: `http://localhost:${this.port}/proxy/${linkedProvider.id}`,
+                        // An SSH project's Codex can't reach the proxy here.
+                        OPENAI_BASE_URL:
+                            workspacePath && remoteHostService.resolveHostIdForPath(workspacePath)
+                                ? baseURL
+                                : `http://localhost:${this.port}/proxy/${linkedProvider.id}`,
                         // Special-case Copilot: it needs a short-lived OAuth token, not the stored "apiKey" field.
                         OPENAI_API_KEY:
                             linkedProvider.type === 'copilot'
@@ -13963,7 +13954,7 @@ Write it in the same language as the user's message (or the agent's reply if the
         if (apiProviderEnv) {
             // When using external API providers:
             // - Claude Code ACP: skip authMethodId (uses ANTHROPIC_AUTH_TOKEN directly via env)
-            // - Codex ACP: set authMethodId to "openai-api-key" to use OPENAI_API_KEY env var
+            // - Codex ACP: the key goes along with the launch, no sign-in (codexKeyLaunch below)
             authMethodId = provider.acpCommand === 'codex-acp' ? 'openai-api-key' : undefined;
         } else {
             // Use the configured auth method
@@ -13996,16 +13987,17 @@ Write it in the same language as the user's message (or the agent's reply if the
         }
 
         const resolvedSpawn = resolveAcpSpawn(provider.acpCommand, provider.acpArgs || []);
+        const keyed = codexKeyLaunch(!!codexLinkedProviderId, authMethodId, resolvedSpawn.command, resolvedSpawn.args, apiProviderEnv);
         return {
             command: resolvedSpawn.command,
-            args: resolvedSpawn.args,
+            args: keyed.args,
             cwd: workspacePath || process.cwd(),
             agent: { command: provider.acpCommand, args: provider.acpArgs || [] },
             additionalDirectories: workspacePath ? additionalPathsForWorkspacePath(workspacePath) : undefined,
+            ephemeral: codexEphemeral(provider, threadId),
             mcpServers,
-            // Zed's auth ids → the adapter's own (@agentclientprotocol/codex-acp).
-            authMethodId: codexAcpAuthMethodId(authMethodId, resolvedSpawn.command, resolvedSpawn.args),
-            apiProviderEnv,
+            authMethodId: keyed.authMethodId,
+            apiProviderEnv: keyed.env,
             // Store linked provider ID and target model for proxy
             linkedProviderId: codexLinkedProviderId,
             targetModelId: actualTargetModelId,
@@ -14187,7 +14179,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                         apiKey: provider.apiKey,
                         baseURL: provider.baseURL,
                         modelId,
-                        fetch: aihubmixFetch,
+                        fetch: wrapFetchWithRefusedParams(modelId, aihubmixFetch),
                     });
                     console.log(`[aihubmix] Using Responses API for model: ${modelId}`);
                 } else {
@@ -14195,7 +14187,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                         apiKey: provider.apiKey,
                         baseURL: provider.baseURL,
                         modelId,
-                        fetch: aihubmixFetch,
+                        fetch: wrapFetchWithRefusedParams(modelId, aihubmixFetch),
                     });
                 }
                 break;
@@ -14227,7 +14219,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                     name: 'moonshot',
                     apiKey: provider.apiKey,
                     baseURL: moonshotBaseURL,
-                    fetch: openaiNetworkFetch,
+                    fetch: wrapFetchWithRefusedParams(modelId, openaiNetworkFetch),
                 });
                 model = moonshot(modelId);
                 break;
@@ -14238,7 +14230,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                     name: 'volcengine',
                     apiKey: provider.apiKey,
                     baseURL: volcengineBaseURL,
-                    fetch: openaiNetworkFetch,
+                    fetch: wrapFetchWithRefusedParams(modelId, openaiNetworkFetch),
                 });
                 model = volcengine(modelId);
                 break;
@@ -14355,7 +14347,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                     apiVersion: provider.isResponseAPI ? undefined : provider.apiVersion || '2024-08-01-preview',
                     // Use deployment-based URLs: {baseURL}/openai/deployments/{modelId}{path}?api-version={apiVersion}
                     useDeploymentBasedUrls: !provider.isResponseAPI,
-                    fetch: withResponsesMessageType(azureTestFetch(openaiNetworkFetch)),
+                    fetch: withResponsesMessageType(wrapFetchWithRefusedParams(modelId, azureTestFetch(openaiNetworkFetch))),
                 });
                 model = provider.isResponseAPI ? azure.responses(modelId) : azure.chat(modelId);
                 break;
@@ -14369,7 +14361,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                     name: 'zai-coding-plan',
                     apiKey: provider.apiKey,
                     baseURL: zaiBaseURL,
-                    fetch: openaiNetworkFetch,
+                    fetch: wrapFetchWithRefusedParams(modelId, openaiNetworkFetch),
                 });
                 model = zai(modelId);
                 break;
@@ -14422,7 +14414,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                     const openai = createOpenAI({
                         apiKey: provider.apiKey,
                         baseURL: provider.baseURL || undefined,
-                        fetch: openaiNetworkFetch,
+                        fetch: wrapFetchWithRefusedParams(modelId, openaiNetworkFetch),
                     });
                     model = openai(modelId);
                 }
@@ -14434,7 +14426,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                     name: 'ollama',
                     apiKey: provider.apiKey || 'ollama',
                     baseURL: ollamaBaseURL,
-                    fetch: openaiNetworkFetch,
+                    fetch: wrapFetchWithRefusedParams(modelId, openaiNetworkFetch),
                 });
                 model = ollama(modelId);
                 break;
@@ -14452,9 +14444,11 @@ Write it in the same language as the user's message (or the agent's reply if the
                 // promises (Discord: 小布haly).
                 const modelEntry = provider.availableModels?.find(m => m.id === modelId);
                 customHeadersObj = withModelHeaders(modelEntry?.customHeaders, customHeadersObj);
-                const modelFetch = withModelExtraBody(modelEntry?.extraBody, openaiNetworkFetch);
                 // The chat's id where Command Code (or a {{sessionId}} header) asks for one (Discord: cgyy).
                 customHeadersObj = withSessionHeaders(customHeadersObj, provider.baseURL, options?.threadId);
+                // A User-Agent the user set goes out as written: the SDK appends
+                // "ai-sdk/…" to it, and some gateways refuse that (Discord: weeme).
+                const modelFetch = withModelExtraBody(modelEntry?.extraBody, withCustomUserAgent(customHeadersObj, openaiNetworkFetch));
                 // Determine API format: use apiFormat if set, fallback to isResponseAPI for backwards compatibility;
                 // a model its gateway passes Responses through for goes on Responses (Magpie's Codex/Grok/Copilot GPT).
                 const format = resolveCustomApiFormat(provider, modelId);
@@ -17020,6 +17014,7 @@ Write it in the same language as the user's message (or the agent's reply if the
         try {
             const purged = databaseService.purgeExpiredTrashedThreads();
             for (const entry of purged) for (const ws of entry.workspaceIds) void this.trashOrphanedChatWorkspace(ws);
+            this.forgetThreadArchives(purged.map(entry => entry.threadId));
             if (purged.length > 0) console.log(`[ThreadTrash] purged ${purged.length} chat(s) deleted over 30 days ago`);
         } catch (error) {
             console.error('[ThreadTrash] purge failed:', error);
@@ -17044,6 +17039,7 @@ Write it in the same language as the user's message (or the agent's reply if the
             if (result.status === 'exists') return res.status(409).json({ error: 'A thread with this id already exists' });
             console.log(`[ThreadTrash] restored ${req.params.id}`);
             this.broadcastThreadSync('thread_created', result.thread);
+            this.archiveThreadSoon(req.params.id); // its updated_at is older than the archiver's last pass
             res.json({ thread: result.thread });
         } catch (error) {
             console.error('Error restoring thread:', error);
@@ -17057,6 +17053,7 @@ Write it in the same language as the user's message (or the agent's reply if the
             const purged = databaseService.purgeTrashedThread(req.params.id);
             if (!purged) return res.status(404).json({ error: 'Deleted thread not found' });
             for (const ws of purged.workspaceIds) void this.trashOrphanedChatWorkspace(ws);
+            this.forgetThreadArchives([req.params.id]);
             res.status(204).send();
         } catch (error) {
             console.error('Error purging deleted thread:', error);
@@ -17212,6 +17209,7 @@ Write it in the same language as the user's message (or the agent's reply if the
         try {
             const { id: sourceThreadId } = req.params;
             const { targetMessageId, title } = req.body as { targetMessageId: string; title?: string };
+            const side = askedSideChat((req.body as { side?: unknown }).side);
 
             if (!targetMessageId) {
                 return res.status(400).json({ error: 'targetMessageId is required' });
@@ -17269,6 +17267,17 @@ Write it in the same language as the user's message (or the agent's reply if the
                 {
                     metadata: {
                         branchOf: sourceThreadId,
+                        // How many copies the clients leave out: those with parts,
+                        // as the loop below makes them.
+                        ...(side
+                            ? {
+                                  side: {
+                                      parent: sourceThreadId,
+                                      base: sourceThread.messages.slice(0, targetIndex + 1).filter(m => m.message.parts?.length).length,
+                                      run: side.run,
+                                  },
+                              }
+                            : {}),
                         ...(srcGroup ? { threadGroup: srcGroup } : {}),
                         ...(srcBot ? { botChat: { botId: srcBot } } : {}),
                         // A context window set for the chat is this one's too.
@@ -17694,9 +17703,16 @@ Write it in the same language as the user's message (or the agent's reply if the
         // synchronous — finalizeTurn broadcasts generation_completed right
         // after, and the next send must find the indicator — so it is not
         // Go's (server-go/PLAN.md, compaction).
-        databaseService.writeTransaction(() =>
+        const persisted = databaseService.writeTransaction(() =>
             this.persistLiveCompactionRows(threadId, bubbleDbId, earlierBubbleIds, live, historyUiIds, turnStartedAtMs)
         );
+        if (persisted) {
+            for (const dbId of persisted.compactedDbIds) {
+                const updated = databaseService.getMessageById(dbId);
+                if (updated) this.broadcastThreadSync('message_updated', this.enrichMessageForBroadcast(updated));
+            }
+            this.broadcastThreadSync('message_added', this.enrichMessageForBroadcast(persisted.indicatorDbMsg));
+        }
     }
 
     private persistLiveCompactionRows(
@@ -17706,11 +17722,11 @@ Write it in the same language as the user's message (or the agent's reply if the
         live: LiveTurnCompaction,
         historyUiIds: string[],
         turnStartedAtMs: number
-    ): void {
+    ): { compactedDbIds: string[]; indicatorDbMsg: ChatMessage } | null {
         const bubble = databaseService.getMessageById(bubbleDbId);
         if (!bubble) {
             console.warn(`[AutoCompact] Live compaction not persisted: bubble ${bubbleDbId} not found`);
-            return;
+            return null;
         }
         // A bubble steered away from before it had anything to keep has no row.
         const turnBubbles = [...earlierBubbleIds.filter(id => id !== bubbleDbId), bubbleDbId].flatMap(id => {
@@ -17723,7 +17739,7 @@ Write it in the same language as the user's message (or the agent's reply if the
             console.warn(
                 `[AutoCompact] Live compaction not persisted: kept-tail anchor ${live.anchorToolCallId ?? '(none)'} is not in bubble ${bubbleDbId} and step ${live.keepFromStep} is past its ${steps} steps`
             );
-            return;
+            return null;
         }
         const { id: keptDbId, parts } = turnBubbles[tail.bubble];
         const keepFromPart = tail.part;
@@ -17752,10 +17768,6 @@ Write it in the same language as the user's message (or the agent's reply if the
         if (keepFromPart > 0) {
             databaseService.updateMessageMetadata(keptDbId, { compactedPartsBefore: keepFromPart });
             compactedDbIds.push(keptDbId);
-        }
-        for (const dbId of compactedDbIds) {
-            const updated = databaseService.getMessageById(dbId);
-            if (updated) this.broadcastThreadSync('message_updated', this.enrichMessageForBroadcast(updated));
         }
 
         const compactedMessageCount = compactedDbIds.length;
@@ -17787,11 +17799,11 @@ Write it in the same language as the user's message (or the agent's reply if the
                 },
             }
         );
-        this.broadcastThreadSync('message_added', this.enrichMessageForBroadcast(indicatorDbMsg));
         console.log(
             `[AutoCompact] Persisted live compaction at turn end: ${compactedDbIds.length - (keepFromPart > 0 ? 1 : 0)} rows marked, bubble ${keptDbId} keeps parts from ${keepFromPart}/${parts.length}. ` +
                 `Tokens: ${live.originalTokens} -> ${live.compactedTokens}`
         );
+        return { compactedDbIds, indicatorDbMsg };
     }
 
     /**
@@ -19871,7 +19883,7 @@ Write it in the same language as the user's message (or the agent's reply if the
             retry: this.goRetryHost(),
             beginStream: (turn, attempt, prepared, hooks) => {
                 // streamTurn's start (see there): the row id, in-flight registration, trace.
-                // go-bridge(turns) B6: and its PM-011 active-tools guard (before preparedForWire).
+                // go-bridge(turns) B6: and its PM-844 active-tools guard (before preparedForWire).
                 prepared.initialActiveTools = this.guardActiveToolsInvariant(prepared);
                 const { threadId } = turn;
                 // G7 step 4.2i: on the id Go minted in its turn_prompt answer (Go checks it at turn_run).
@@ -20341,7 +20353,7 @@ Write it in the same language as the user's message (or the agent's reply if the
             // A partial initial set is fine: Go widens it like prepareStep does
             // (ToolSearch results, an overflow-archive pointer → Read).
             // B6: a catalog over 40 with no initial set gets streamTurn's
-            // PM-011 fallback set in beginStream (guardActiveToolsInvariant).
+            // PM-844 fallback set in beginStream (guardActiveToolsInvariant).
             const caps = await resolveModelCapabilities(prepared.providerId, prepared.modelId);
             if (caps.functionCalling !== true) {
                 // b3: getAIModel wraps this model in hermesToolMiddleware; Go
@@ -20380,12 +20392,7 @@ Write it in the same language as the user's message (or the agent's reply if the
         const isImageGenModel = !!modelId && (modelId.includes('nano-banana') || IMAGEN_MODEL_NAME_RE.test(modelId));
         const thread = databaseService.getThreadById(turn.threadId);
         const isCronJob = thread ? isCronThread(thread) : false;
-        const autoStreamTimeout = autoStreamIdleTimeoutMs(STREAM_INACTIVITY_TIMEOUT_MS, {
-            cron: isCronJob,
-            imageGen: isImageGenModel,
-            reasoning: prepared.modelSupportsReasoning,
-            acp: prepared.provider?.type === 'acp',
-        });
+        const autoStreamTimeout = autoStreamIdleTimeoutMs(STREAM_INACTIVITY_TIMEOUT_MS, { cron: isCronJob });
         const userIdleTimeout = getNetworkSettings().streamIdleTimeout;
         const streamTimeoutMs =
             userIdleTimeout > 0 ? (isCronJob || isImageGenModel ? Math.max(userIdleTimeout, autoStreamTimeout) : userIdleTimeout) : autoStreamTimeout;
@@ -21590,6 +21597,32 @@ Write it in the same language as the user's message (or the agent's reply if the
                         this.broadcastToClients('message_added', saved);
                         return res.json({ ok: true });
                     }
+                    // Go's send-widget snapshots the HTML + assets locally and
+                    // builds the tool-widgetRenderer part; when Node owns the
+                    // live turn (or bridged turn), splice the part into Node's
+                    // in-flight assistant message via pendingMessagePartInjections.
+                    case 'inject-part': {
+                        const part = b.part as UIPart | undefined;
+                        if (!part || typeof part !== 'object' || typeof (part as { type?: unknown }).type !== 'string') {
+                            return res.status(400).json({ error: 'part required' });
+                        }
+                        const requestedId = typeof b.messageId === 'string' ? b.messageId.trim() : '';
+                        const anchor = typeof b.toolCallId === 'string' && b.toolCallId.trim() ? b.toolCallId.trim() : null;
+                        const inflight = this.inflightAssistantMessages.get(threadId);
+                        if (!inflight || !this.genHas('widget attach', threadId)) {
+                            return res.json({ injected: false });
+                        }
+                        if (requestedId && inflight.messageStorageId !== requestedId) {
+                            return res.json({ injected: false, mismatch: true });
+                        }
+                        const messageStorageId = inflight.messageStorageId;
+                        const buf = this.pendingMessagePartInjections.get(messageStorageId) ?? [];
+                        buf.push({ afterToolCallId: anchor, part });
+                        this.pendingMessagePartInjections.set(messageStorageId, buf);
+                        // go-bridge(turn-touch): a bridged Go turn writing this row reads the parts on its next row.
+                        this.goTurnBridge?.injected(messageStorageId);
+                        return res.json({ injected: true, messageId: messageStorageId });
+                    }
                     case 'batch-delete': {
                         const goBusy = new Set(Array.isArray(b.goBusy) ? b.goBusy.filter((x): x is string => typeof x === 'string') : []);
                         return res.json(this.batchDeleteCore(b.body, goBusy));
@@ -22332,6 +22365,8 @@ Write it in the same language as the user's message (or the agent's reply if the
     private applyThreadSyncSideEffects(type: string, data: any): boolean {
         // go-bridge(b79): a list the Go server stored reaches Node's mirror here.
         if (type === 'todo_update') mirrorTodoUpdate(data);
+        // A deleted or incognito chat keeps no Markdown archive.
+        if (data?.id && (type === 'thread_deleted' || (type === 'thread_updated' && data.isIncognito === true))) this.forgetThreadArchives([data.id]);
         if (type === 'context_compaction_started' && data?.threadId) {
             this.compactingThreads.set(data.threadId, Date.now());
         } else if (type === 'context_compacted' && data?.threadId) {
@@ -22689,6 +22724,9 @@ Write it in the same language as the user's message (or the agent's reply if the
                     source,
                     noTools,
                     ephemeralModel,
+                    // Go picked a model for this turn because the chat's own cannot answer:
+                    // the chat keeps its own.
+                    standInModel,
                     ephemeralContext,
                     fromQuickChat,
                     hummingbirdContext,
@@ -22849,6 +22887,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                     noTools,
                     ...(readOnly === true ? { readOnly: true } : {}),
                     ephemeralModel,
+                    standInModel: standInModel === true,
                     userMessageMetadata,
                     ephemeralContext,
                     fromQuickChat,
@@ -22935,7 +22974,10 @@ Write it in the same language as the user's message (or the agent's reply if the
             reply(
                 JSON.stringify({
                     type: 'error',
-                    data: { error: error instanceof Error ? error.message : String(error) },
+                    data: {
+                        ...(claimThreadId ? { threadId: claimThreadId } : {}),
+                        error: error instanceof Error ? error.message : String(error),
+                    },
                     timestamp: new Date().toISOString(),
                 })
             );
@@ -25031,7 +25073,7 @@ Write it in the same language as the user's message (or the agent's reply if the
      * Every enabled `providerId:modelId` on this computer, in the order
      * GET /api/models lists them (DB providers, then plugin providers).
      */
-    private async listEnabledModelStrings(): Promise<string[]> {
+    private async listEnabledModelStrings(onPluginsUnread?: () => void): Promise<string[]> {
         const out: string[] = [];
         try {
             for (const provider of databaseService.getAllProviders()) {
@@ -25051,6 +25093,7 @@ Write it in the same language as the user's message (or the agent's reply if the
             }
         } catch (err) {
             console.warn('[Models] listing plugin provider models failed:', err);
+            onPluginsUnread?.();
         }
         return out;
     }
@@ -25068,15 +25111,28 @@ Write it in the same language as the user's message (or the agent's reply if the
         } catch {
             /* ignore */
         }
+        let pluginsUnread = false;
         const pick = await pickAutomatedTurnModel({
             threadModel: preferred || databaseService.getThreadById(threadId)?.model,
             defaultModel,
             recentThreadModels: () => databaseService.getRecentThreadModels(threadId),
-            enabledModels: () => this.listEnabledModelStrings(),
+            enabledModels: () =>
+                this.listEnabledModelStrings(() => {
+                    pluginsUnread = true;
+                }),
             resolveUnprefixed: id => this.resolveUnprefixedModel(id),
             isAllowed: m => checkModelAgainstBoundary(threadId, m) === null,
+            mightStillAnswer: m => {
+                if (m.startsWith('plugin:')) return pluginsUnread;
+                const at = m.indexOf(':');
+                return modelMightStillAnswer(
+                    databaseService.getAllProviders().find(p => p.id === m.slice(0, at)),
+                    m.slice(at + 1)
+                );
+            },
         });
-        if (pick && pick.source !== 'thread') console.log(`[${logTag}] thread ${threadId} has no usable model; using ${pick.model} (${pick.source})`);
+        if (pick?.source === 'thread-unlisted') console.log(`[${logTag}] thread ${threadId}: ${pick.model} is in no model list right now; kept`);
+        else if (pick && pick.source !== 'thread') console.log(`[${logTag}] thread ${threadId} has no usable model; using ${pick.model} (${pick.source})`);
         return pick?.model;
     }
 
@@ -25331,6 +25387,7 @@ Write it in the same language as the user's message (or the agent's reply if the
             { ...messageOriginMetadata(userMessageMetadata), steering: true, steeringState: 'queued' },
             (savedMessage, byGo) => {
                 this.broadcastThreadSync('message_added', this.enrichMessageForBroadcast(savedMessage));
+                this.listSteeredRun(threadId, userMessageMetadata);
                 const queued = this.pendingSteeringMessages.get(threadId) ?? [];
                 queued.push({ id: messageId, role: userMessage.role, parts: userMessage.parts });
                 this.pendingSteeringMessages.set(threadId, queued);
@@ -25382,6 +25439,7 @@ Write it in the same language as the user's message (or the agent's reply if the
             metadata: { ...messageOriginMetadata(userMessageMetadata), steering: true, steeringState: 'queued' },
         });
         this.broadcastThreadSync('message_added', this.enrichMessageForBroadcast(savedMessage));
+        this.listSteeredRun(threadId, userMessageMetadata);
 
         // Model copy keeps the original parts so attachments stay inline.
         const queued = this.pendingSteeringMessages.get(threadId) ?? [];
@@ -25389,6 +25447,15 @@ Write it in the same language as the user's message (or the agent's reply if the
         this.pendingSteeringMessages.set(threadId, queued);
         console.log(`[Steering] queued user message for in-flight generation on thread ${threadId} (${queued.length} pending)`);
         return true;
+    }
+
+    /** followUpPatch for a message that joins the turn at work: a routine's run the person steers is listed too. */
+    private listSteeredRun(threadId: string, userMessageMetadata?: Record<string, unknown>): void {
+        if (userMessageMetadata?.automated) return;
+        const patch = followUpPatch(databaseService.getThreadById(threadId)?.metadata, null);
+        if (!patch) return;
+        databaseService.updateThread(threadId, { metadata: patch }, { skipUpdatedAt: true });
+        this.broadcastThreadSync('thread_updated', databaseService.getThreadById(threadId));
     }
 
     /**
@@ -27444,6 +27511,14 @@ Do NOT include any explanation, just output the title directly.${
             }
         }
 
+        // A group's notification is not what the user said (X: @0x0000001b).
+        const threadRows = databaseService.getMessagesByThreadId(threadId);
+        if (answersOthers(threadRows)) {
+            console.log("[Memory] Skipping - the turn answered somebody else's message, not the user's");
+            return emptyResult;
+        }
+        const othersIds = othersMessageIds(threadRows);
+
         const embeddingProvider = this.getEmbeddingProvider();
         if (!embeddingProvider) {
             console.log('[Memory] No embedding provider available for memory storage');
@@ -27466,7 +27541,7 @@ Do NOT include any explanation, just output the title directly.${
         const { providerId, modelId } = parsedToolModel;
 
         // Get AI model (handles both database and plugin providers)
-        const aiModel = await getAIModelByProviderId(providerId, modelId);
+        const aiModel = await getAIModelByProviderId(providerId, modelId, { minimalReasoning: true });
         if (!aiModel) {
             console.log('[ToolModel] Tool model provider not found, disabled, or not authenticated for memory extraction');
             return emptyResult;
@@ -27513,7 +27588,7 @@ Do NOT include any explanation, just output the title directly.${
         if (memoryUserId) {
             const said = messages
                 .slice(-4)
-                .filter(m => m.role === 'user')
+                .filter(m => m.role === 'user' && !othersIds.has(m.id))
                 .map(m => this.extractTextFromUIMessage(m));
             const users = said.flatMap(t => [...t.matchAll(/\[id:(\d+)\]/g)].map(m => `${memoryPlatformForId(memoryPlatform, m[1])}:${m[1]}`));
             memoryGuest = isMemoryGuest(
@@ -27542,9 +27617,10 @@ Do NOT include any explanation, just output the title directly.${
             const conversationText = recentMessages
                 .map(m => {
                     const text = this.extractTextFromUIMessage(m);
-                    return `${m.role}: ${text}`;
+                    return `${othersIds.has(m.id) ? 'others' : m.role}: ${text}`;
                 })
                 .join('\n\n');
+            const othersHint = recentMessages.some(m => othersIds.has(m.id)) ? OTHERS_HINT : '';
 
             // Detect if this is a group chat thread — if so, only memorize the owner's info
             const { channelMappingService } = await import('./channels/channel-mapping');
@@ -27556,7 +27632,7 @@ Do NOT include any explanation, just output the title directly.${
 
             const userWordsOf = (ms: typeof messages) =>
                 ms
-                    .filter(m => m.role === 'user')
+                    .filter(m => m.role === 'user' && !othersIds.has(m.id))
                     .map(m => this.extractTextFromUIMessage(m))
                     .join('\n');
             const result = await generateText({
@@ -27564,6 +27640,7 @@ Do NOT include any explanation, just output the title directly.${
                 instructions:
                     MEMORY_SUMMARIZATION_PROMPT +
                     ownerHint +
+                    othersHint +
                     memoryLanguageLine(
                         // The last turns' words, else the whole conversation's,
                         // else the language most memories are in (Discord: Lifesign).
@@ -28385,8 +28462,12 @@ ${memoryList}`;
         const threadWithMessages = databaseService.getThreadWithMessages(threadId);
         if (savedUserMessageId && threadWithMessages) {
             // A message sent in an archived chat brings it back (by hand or
-            // auto-archived alike): metadata only, under the event below.
-            const revive = revivePatch(threadWithMessages.metadata);
+            // auto-archived alike), and one marked Done is open again:
+            // metadata only, under the event below.
+            const back = revivePatch(threadWithMessages.metadata);
+            // A send with a source is a routine's own prompt, a channel's or
+            // an automation's, not the person's in the app.
+            const revive = opts?.source ? back : followUpPatch(threadWithMessages.metadata, back);
             if (revive) databaseService.updateThread(threadId, { metadata: revive }, { skipUpdatedAt: true });
             // Small metadata event only: the sidebar otherwise kept the old
             // participation time until reload. Never send a message snapshot.
@@ -28665,8 +28746,12 @@ ${memoryList}`;
         // The model is persisted in the same write: a switch-back during that window
         // re-reads the thread and must not resurrect the previous model in the picker
         // (the next send would then silently use it). Ephemeral switches (image gen) excepted.
-        databaseService.updateThread(threadId, { isGenerating: true, ...(opts?.ephemeralModel ? {} : { model }) });
-        this.broadcastThreadSync('thread_generating', { id: threadId, isGenerating: true, model, ...(opts?.ephemeralModel ? { ephemeralModel: true } : {}) });
+        const once = opts?.ephemeralModel || opts?.standInModel;
+        databaseService.updateThread(threadId, { isGenerating: true, ...(once ? {} : { model }) });
+        // A retry names the reply it replaces: the row stays in the thread until the
+        // new one is written, and every client takes it off the screen from here on.
+        const replaces = opts?.retryOfMessageId ? { replacesMessageId: opts.retryOfMessageId } : {};
+        this.broadcastThreadSync('thread_generating', { id: threadId, isGenerating: true, model, ...(once ? { ephemeralModel: true } : {}), ...replaces });
 
         // Get the thread's workspace for tool execution context
         const thread = databaseService.getThreadById(threadId);
@@ -29065,8 +29150,8 @@ ${memoryList}`;
 
         // Force disable all tools and skills for image generation models (e.g., nano-banana)
         // These models generate images and should not have access to tools or skills
-        const forceNoTools = isImageOnlyModelName(modelId);
-        if (forceNoTools) {
+        const imageOnlyModel = isImageOnlyModelName(modelId);
+        if (imageOnlyModel) {
             console.log(`[Tools] Force-disabling all tools and skills for image generation model: ${modelId}`);
         }
 
@@ -29200,6 +29285,24 @@ ${memoryList}`;
         // enabledMCPServerIds) start active, whole: no analysis picks them
         // (Discord: dcca233 — a cron run could not use MCP).
         const cronMcpTools = threadForAnalysis && isCronThread(threadForAnalysis) ? mcpToolsForAnalysis.map(t => t.id) : [];
+        // Everything is switched off for this turn: no tools and the short prompt (plainChat.ts).
+        const namedSkillIds = turnNamedSkillIds(threadId, opts);
+        const plainChat = isPlainChat({
+            namedSkillIds,
+            toolKeys: opts?.toolKeys,
+            enabledMCPServerIds: opts?.enabledMCPServerIds,
+            source: opts?.source,
+            acp: provider?.type === 'acp',
+            headless: headlessRun,
+            isolated: isolatedRun,
+            cron: !!threadForAnalysis && isCronThread(threadForAnalysis),
+            lead: isLeadThread(threadId),
+            artifacts: !!threadForAnalysis?.enableArtifacts,
+            threadSkillIds,
+            messages: turn.messages,
+            claude: isClaudeModel(effectiveProviderType, provider?.type === 'custom' ? resolveCustomApiFormat(provider, modelId) : '', modelId),
+        });
+        const forceNoTools = imageOnlyModel || plainChat;
 
         _perfPhase('pre-analysis setup');
 
@@ -29613,11 +29716,12 @@ ${memoryList}`;
             workspacePath: turn.workspacePath,
             workspaceHostId: turn.workspaceHostId,
             now,
-            crewCatalog: !isolatedRun && subagentsEnabled() ? getManagedAgentCatalogPrompt(undefined, { requireDelegationEnabled: false }) : null,
+            crewCatalog: !isolatedRun && !plainChat && subagentsEnabled() ? getManagedAgentCatalogPrompt(undefined, { requireDelegationEnabled: false }) : null,
             headless: headlessRun,
             // An ACP agent brings its own tools and persona: a short head (turn-prompt.ts).
             acp: provider?.type === 'acp',
             ...(isolatedRun ? { isolated: true } : {}),
+            ...(plainChat ? { plainChat: true } : {}),
         };
         const sentAtTimeZone = opts?.userMessageMetadata?.sentAtTimeZone;
         const guideRequest = () => ({
@@ -29647,6 +29751,7 @@ ${memoryList}`;
             forceNoTools,
             acp: provider?.type === 'acp',
             enabledSkills,
+            namedSkillIds,
         };
         // go-bridge(turnpromptbody) R7b3: a Go-driven turn asks Go for its
         // prompt body in one turn_prompt frame (each section as its /turn/*
@@ -29701,7 +29806,8 @@ ${memoryList}`;
         // What grows as the thread goes on (the picked skills, the cards of the
         // objects mentioned) stays out of the system prompt, which is in front
         // of the whole history: once blocks of the dynamic context (turnContext.ts).
-        const onceContext: string[] = [];
+        // The mood's rules come first (mood-once.ts).
+        const onceContext: string[] = [...(basePrompt.once ?? [])];
         // Today's time clues (turn-guide.ts): a once block, before the references.
         let turnClues = '';
         const turnGuide = async (framed?: { result?: { prompt: string; clues?: string }; fallback?: string }) => {
@@ -29734,12 +29840,15 @@ ${memoryList}`;
         const turnSkillsResult = await buildTurnSkills(turnSkillsRequest, goPrompt?.skills);
         effectiveSkillIds = turnSkillsResult.skillIds;
 
-        if (effectiveSkillIds.length > 0) {
-            systemPrompt += turnSkillsResult.prompt;
-            if (turnSkillsResult.picked) onceContext.push(turnSkillsResult.picked);
-        }
+        if (turnSkillsResult.prompt) systemPrompt += turnSkillsResult.prompt;
+        if (turnSkillsResult.picked) onceContext.push(turnSkillsResult.picked);
         const skillGate = { threadSkillIds, defaultSkillSelection, effectiveSkillIds };
-        const skillRequiredTools = opts?.noTools || forceNoTools ? [] : [...new Set([...(effectiveSkillIds.length > 0 ? turnSkillsResult.requiredTools : []), ...cronMcpTools])];
+        const skillRequiredTools = opts?.noTools || forceNoTools ? [] : [...new Set([...turnSkillsResult.requiredTools, ...cronMcpTools])];
+        const cronMcpSet = new Set(cronMcpTools);
+        const skillAutoTools =
+            opts?.noTools || forceNoTools ? [] : (turnSkillsResult.autoRequiredTools ?? []).filter(t => !cronMcpSet.has(t));
+        const skillPickedTools =
+            opts?.noTools || forceNoTools ? [] : (turnSkillsResult.pickedRequiredTools ?? []).filter(t => !cronMcpSet.has(t));
         // go-bridge(turntools) R7b2: the catalog and keys from Go in one frame;
         // the tool objects are still this process's, looked up by name.
         let goTools: GoTurnToolsAnswer | null = null;
@@ -29749,7 +29858,7 @@ ${memoryList}`;
             const pluginToolSet = getPluginToolsForAISDK();
             const dropSkill = !gateSkillTool({ Skill: true }, skillGate)?.Skill;
             const toolsSections: Record<string, unknown> = goTurnToolsFrame(
-                { ...toolKeysRequest, skillRequiredTools },
+                { ...toolKeysRequest, skillRequiredTools, skillAutoTools, skillPickedTools },
                 Object.keys(pluginToolSet),
                 mcpSeq,
                 dropSkill
@@ -29785,7 +29894,7 @@ ${memoryList}`;
             artifacts: !!threadForAnalysis?.enableArtifacts,
             acp: isAcpTurn,
             keys: catalog => {
-                const keysRequest = { ...toolKeysRequest, skillRequiredTools, catalog };
+                const keysRequest = { ...toolKeysRequest, skillRequiredTools, skillAutoTools, skillPickedTools, catalog };
                 return toolsInGoFrame ? turnToolKeysFromFrame(keysRequest, goTools?.keys, goToolNames) : buildTurnToolKeys(keysRequest);
             },
         });
@@ -29842,8 +29951,7 @@ ${memoryList}`;
             };
             const referencedObjects = await buildTurnReferencedObjectsContext(threadId, turn.messages, pinnedRefs, goPrompt?.refs);
             if (referencedObjects) {
-                if (provider?.type === 'acp') systemPrompt = `${systemPrompt}\n\n${referencedObjects}`;
-                else onceContext.push(...referenceContextBlocks(referencedObjects));
+                onceContext.push(...referenceContextBlocks(referencedObjects));
                 rearview.visit(`turn:${threadId}`, 'reference');
             }
         } catch (refErr) {
@@ -30519,12 +30627,14 @@ ${memoryList}`;
                 console.log(`[Generation] thread ${threadId}: turn stopped or superseded during prepare; not marking it generating with ${model}`);
                 return;
             }
-            databaseService.updateThread(threadId, { isGenerating: true, ...(opts?.ephemeralModel ? {} : { model }) });
+            const once = opts?.ephemeralModel || opts?.standInModel;
+            databaseService.updateThread(threadId, { isGenerating: true, ...(once ? {} : { model }) });
             this.broadcastThreadSync('thread_generating', {
                 id: threadId,
                 isGenerating: true,
                 model,
-                ...(opts?.ephemeralModel ? { ephemeralModel: true } : {}),
+                ...(once ? { ephemeralModel: true } : {}),
+                ...(opts?.retryOfMessageId ? { replacesMessageId: opts.retryOfMessageId } : {}),
             });
         };
         if (!presendInGo) markGenerating();
@@ -30948,7 +31058,7 @@ ${memoryList}`;
             GO_TURN_TOOL_CATALOG_IN_RUNNER &&
             !!selectedTools &&
             'AttemptCompletion' in selectedTools &&
-            // Unset active tools over a large catalog get the PM-011 guard's
+            // Unset active tools over a large catalog get the PM-844 guard's
             // minimal set at handoff, after this decision: stay here.
             (initialActiveTools !== undefined || Object.keys(selectedTools).length <= 40) &&
             turnAttemptCompletionWireExact(attemptCompletionRequest);
@@ -31021,6 +31131,7 @@ ${memoryList}`;
                     command: launch.command,
                     args: launch.args,
                     spawnCwd: launch.spawnCwd,
+                    stdinFirst: launch.stdinFirst,
                     mcpServers: convertMcpServersToACPFormat(config.mcpServers, { local: !launch.remote }),
                 } as unknown as Record<string, unknown>,
                 acpCommand: provider.acpCommand ?? undefined,
@@ -31666,6 +31777,7 @@ ${memoryList}`;
                       // so it needs the hidden overview and the channel-thread skip.
                       notificationOverview: almaNotificationOverview || undefined,
                       channelMapped: isChannelSource(opts?.source) || channelMappingService.getAnyMappingByThreadId(threadId) ? true : undefined,
+                      reportedInMain: ((isBackgroundSource(opts?.source) || opts?.source === 'background-resume') && getPersonalAgent()?.ownsNotification(threadId)) || undefined,
                       quiet: quietCompletion || undefined,
                       cronRunId: opts?.userMessageMetadata?.cronRunId,
                       cronAttemptId: opts?.userMessageMetadata?.cronAttemptId,
@@ -31712,16 +31824,8 @@ ${memoryList}`;
             // go-bridge(turn-finish): a Go turn reports to the Go archiver itself.
             if (archiveByGo) {
                 // nothing: Go's ArchiveThread runs once /turn/finish answers
-            } else if (GO_ARCHIVE_URL) {
-                goBridgePost(GO_ARCHIVE_URL, '/__alma_go/archive-node', { op: 'thread', threadId }).catch(err => {
-                    console.error(`[ThreadArchiver] Failed to archive thread ${threadId}:`, err);
-                });
-            } else if (this.threadArchiver) {
-                try {
-                    this.threadArchiver.archiveThread(threadId);
-                } catch {
-                    // ignore archive errors
-                }
+            } else {
+                this.archiveThreadSoon(threadId);
             }
         });
 
@@ -32203,7 +32307,7 @@ ${memoryList}`;
     }
 
     /**
-     * The PM-011 invariant guard streamTurn runs before each streamText call;
+     * The PM-844 invariant guard streamTurn runs before each streamText call;
      * returns the initial active tools to use. go-bridge(turns) B6: a Go turn
      * runs it once at handoff (beginStream), so a large catalog never reaches
      * the wire there either.
@@ -32215,7 +32319,7 @@ ${memoryList}`;
         const _catalogSize = selectedTools ? Object.keys(selectedTools).length : 0;
         if (!initialActiveTools && _catalogSize > 40 && !isAcpProvider) {
             captureWarning(
-                `[Tools] INVARIANT VIOLATION (PM-011): activeTools unset while catalog has ${_catalogSize} tools — the AI SDK would ship ALL of them on the wire. Falling back to a minimal active set.`,
+                `[Tools] INVARIANT VIOLATION (PM-844): activeTools unset while catalog has ${_catalogSize} tools — the AI SDK would ship ALL of them on the wire. Falling back to a minimal active set.`,
                 { provider: provider?.type, effectiveToolKeys: effectiveToolKeys.length, catalogSize: _catalogSize }
             );
             return buildInitialActiveTools([], new Set(Object.keys(selectedTools ?? {})), this.isPtcEnabled());
@@ -32716,7 +32820,6 @@ ${memoryList}`;
             uiMessagesForCompaction,
             turnVisionInput,
             modelMessages,
-            modelSupportsReasoning,
             modelServiceTiers,
             providerOptions,
             usesNativeContextManagement,
@@ -32866,7 +32969,7 @@ ${memoryList}`;
             // continue in a fresh assistant bubble.
             const stopOnPendingSteering = () => (this.pendingSteeringMessages.get(threadId)?.length ?? 0) > 0;
 
-            // === INVARIANT GUARD (postmortem PM-011) ===
+            // === INVARIANT GUARD (postmortem PM-844) ===
             // We hand streamText the FULL tool catalog as `tools` (so ToolSearch can
             // activate any tool mid-turn) and rely on `activeTools` to keep the WIRE
             // small. If any code path leaves `activeTools` unset while the catalog is
@@ -33530,35 +33633,22 @@ ${memoryList}`;
             // channel; consumed by the deferred background notification.
             let almaNotificationOverview: string | undefined;
 
-            // Wrap message stream with inactivity timeout to detect hung streams
-            // Use longer timeout for image generation models (nano-banana etc.) since they have large gaps between chunks
+            // Wrap message stream with inactivity timeout to detect hung streams:
+            // 240s, 300s for a cron job (stream-idle-timeout.ts). Models think in
+            // SILENCE: providers that don't stream reasoning deltas (Grok 4.x via
+            // the OAuth plugin, some OpenAI-compat gateways) send NOTHING on the
+            // wire for minutes — no chunks, and on plugin transports not even
+            // keep-alive bytes for the SSE-activity feed. A 60s watchdog read that
+            // as a dead stream and killed legitimate turns.
             const isImageGenModel = !!modelId && (modelId.includes('nano-banana') || IMAGEN_MODEL_NAME_RE.test(modelId));
             const threadForTimeout = databaseService.getThreadById(threadId);
             const isCronJob = threadForTimeout ? isCronThread(threadForTimeout) : false;
-            // Cron jobs use tools heavily (web search, bash, etc.) — give 5 min timeout.
-            // Image gen models have large gaps between chunks — 3x timeout.
-            // Reasoning models think in SILENCE: providers that don't stream
-            // reasoning deltas (Grok 4.x via the OAuth plugin, some OpenAI-compat
-            // gateways) send NOTHING on the wire for minutes — no chunks, and on
-            // plugin transports not even keep-alive bytes for the SSE-activity
-            // feed. The 60s watchdog read that as a dead stream and killed
-            // legitimate turns ("inactivity_timeout, 0 steps/0 tokens at 60-150s",
-            // or an abort mid-turn after dozens of tool calls when one step's
-            // thinking ran long). 4x for them.
-            // 300s cron, 180s image gen, 240s reasoning or an ACP agent, 60s text
-            const autoStreamTimeout = autoStreamIdleTimeoutMs(STREAM_INACTIVITY_TIMEOUT_MS, {
-                cron: isCronJob,
-                imageGen: isImageGenModel,
-                reasoning: modelSupportsReasoning,
-                acp: provider?.type === 'acp',
-            });
-            // Settings → Network → "Stream idle timeout" overrides the
-            // tiers when set (0 = auto). The tiers guess from the model
-            // id; a user on a slow self-hosted or gateway'd model knows
-            // better, and before this knob existed their only way out
-            // of "Stream timed out" was to give up. A cron/image tier
-            // longer than the user's value still wins — they asked for
-            // patience, not for less of it.
+            const autoStreamTimeout = autoStreamIdleTimeoutMs(STREAM_INACTIVITY_TIMEOUT_MS, { cron: isCronJob });
+            // Settings → Network → "Stream idle timeout" overrides it when
+            // set (0 = auto): a user on a slow self-hosted or gateway'd
+            // model knows better. For a cron job or an image model the
+            // longer of the two holds — they asked for patience, not for
+            // less of it.
             const userIdleTimeout = getNetworkSettings().streamIdleTimeout;
             const streamTimeout =
                 userIdleTimeout > 0 ? (isCronJob || isImageGenModel ? Math.max(userIdleTimeout, autoStreamTimeout) : userIdleTimeout) : autoStreamTimeout;
@@ -39807,7 +39897,13 @@ ${memoryList}`;
 
             // Check if workspace with this path already exists (scoped to the same
             // host — an identical path locally and remotely are different projects)
-            const existing = databaseService.getWorkspaceByPath(workspacePath, remoteHostId ?? null);
+            let existing = databaseService.getWorkspaceByPath(workspacePath, remoteHostId ?? null);
+            // The same folder by another path is the same project.
+            let aliased = false;
+            if (!existing && !remoteHostId && !isTemporary) {
+                existing = findSameFolder(databaseService.getAllWorkspaces({ includeHiddenTemporary: true, includeArchived: true }), workspacePath);
+                aliased = !!existing;
+            }
             if (existing?.archivedAt) {
                 // Re-adding an archived project restores it with its threads.
                 const restored = databaseService.updateWorkspace(existing.id, { archivedAt: null, showInList: true }) ?? existing;
@@ -39822,6 +39918,11 @@ ${memoryList}`;
                 res.status(200).json(shown);
                 this.broadcastThreadSync('workspace_created', shown);
                 return;
+            }
+            if (existing && aliased) {
+                // Handed over rather than refused: a client looks a refused
+                // path up by its text, and finds nothing.
+                return res.status(200).json(existing);
             }
             if (existing) {
                 return res.status(409).json({ error: 'Workspace with this path already exists', workspace: existing });
@@ -39943,9 +40044,14 @@ ${memoryList}`;
                 const icon = typeof updates.icon === 'string' ? updates.icon.trim() : '';
                 if (icon.startsWith('data:')) {
                     if (!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(icon) || icon.length > 200_000) {
-                        return res.status(400).json({ error: 'Project icon must be an emoji or a small PNG' });
+                        // A picture someone chose: kept as a small PNG.
+                        const pic = /^data:image\/(?:png|jpe?g|webp|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,([A-Za-z0-9+/]+=*)$/.exec(icon);
+                        const png = pic && (await squareIcon(Buffer.from(pic[1], 'base64')));
+                        if (!png) return res.status(400).json({ error: 'Project icon must be an emoji or a small PNG' });
+                        updates.icon = `data:image/png;base64,${png.toString('base64')}`;
+                    } else {
+                        updates.icon = icon;
                     }
-                    updates.icon = icon;
                 } else {
                     updates.icon = icon ? icon.slice(0, 32) : null;
                 }
@@ -40172,7 +40278,8 @@ ${memoryList}`;
                     const tmpPath = path.join(os.tmpdir(), tmpName);
                     await fs.promises.writeFile(tmpPath, bytes);
                     res.on('finish', () => fs.promises.unlink(tmpPath).catch(() => {}));
-                    return this.serveFileBytes(req, res, tmpPath, filePath);
+                    // The copy here is a moment old: its time says nothing about the file.
+                    return this.serveFileBytes(req, res, tmpPath, filePath, false);
                 } catch (remoteError: any) {
                     if (remoteError?.code === 'ENOENT') return res.status(404).json({ error: 'File not found' });
                     if (remoteError?.code === 'EISDIR') return res.status(400).json({ error: 'Path is a directory' });
@@ -40309,7 +40416,7 @@ ${memoryList}`;
     }
 
     /** Stream a file's bytes with the right content-type and Range support (shared by workspace + absolute-path routes). */
-    private serveFileBytes(req: express.Request, res: express.Response, fullPath: string, namePath: string) {
+    private serveFileBytes(req: express.Request, res: express.Response, fullPath: string, namePath: string, dated = true) {
         const ext = path.extname(namePath).toLowerCase();
         const mimeTypes: Record<string, string> = {
             // Images
@@ -40352,11 +40459,19 @@ ${memoryList}`;
             return;
         }
         const fileSize = stat.size;
+        const facts = dated ? fs.statSync(fullPath, { bigint: true }) : undefined;
+        if (facts) {
+            for (const [name, value] of Object.entries(validatorHeaders(facts))) res.setHeader(name, value);
+            if (notModified(req.headers, facts)) {
+                res.status(304).end();
+                return;
+            }
+        }
 
         // Support Range requests for PDF.js and media streaming
         res.setHeader('Accept-Ranges', 'bytes');
 
-        const range = req.headers.range;
+        const range = !facts || rangeStands(req.headers, facts) ? req.headers.range : undefined;
         if (range) {
             const parts = range.replace(/bytes=/, '').split('-');
             const start = parseInt(parts[0], 10);
@@ -41434,6 +41549,8 @@ ${memoryList}`;
                         usage: { purpose: 'tool', threadId: input.threadId },
                     }),
                 parseModel: parseModelString,
+                isAgentProvider: providerId => databaseService.getAllProviders().some(p => p.id === providerId && p.type === 'acp'),
+                listModels: () => this.listEnabledModelStrings(),
             });
             if (!resolved) {
                 if (!res.writableEnded) res.status(400).json({ error: PROMPT_OPTIMIZE_NO_MODEL });
@@ -41711,9 +41828,15 @@ ${memoryList}`;
         }
     }
 
-    // The project's own icon, found as T3Code finds it: a favicon or app
-    // icon at a usual place, else the one index.html (or a root route)
-    // links. Answers { dataUrl } — null when there is none.
+    private projectIcons = new HerdrProjectIcons();
+    /** One project looked through at a time: a sidebar asks for all of its projects' icons together. */
+    private projectIconLook: Promise<unknown> = Promise.resolve();
+
+    // The project's own icon. The one its .idea folder names, else the logo
+    // found the way the Agents screen finds a workspace's (herdr/project-icon.ts:
+    // app icons, logos and favicons wherever they are, as a small PNG), else a
+    // file at a usual place that couldn't be drawn, else the one index.html (or
+    // a root route) links. Answers { dataUrl } — null when there is none.
     private async getWorkspaceFavicon(req: express.Request, res: express.Response) {
         try {
             const workspace = databaseService.getWorkspaceById(req.params.id);
@@ -41749,8 +41872,13 @@ ${memoryList}`;
                 'src/favicon.ico', 'src/favicon.svg',
                 'src/app/favicon.ico', 'src/app/icon.svg', 'src/app/icon.png',
                 'assets/icon.svg', 'assets/icon.png', 'assets/logo.svg', 'assets/logo.png',
-                '.idea/icon.svg',
             ];
+            const named = read('.idea/icon.svg');
+            if (named) return res.json({ dataUrl: named });
+            const look = this.projectIconLook.then(() => this.projectIcons.forFolder(root)).catch(() => null);
+            this.projectIconLook = look;
+            const found = await look;
+            if (found) return res.json({ dataUrl: found });
             for (const rel of CANDIDATES) {
                 const url = read(rel);
                 if (url) return res.json({ dataUrl: url });
@@ -45353,6 +45481,31 @@ ${result.logs}
         }
     }
 
+    /** Writes a chat's archive once its turns settle (the Go server's archiver, else this process's). */
+    private archiveThreadSoon(threadId: string): void {
+        if (GO_ARCHIVE_URL) {
+            goBridgePost(GO_ARCHIVE_URL, '/__alma_go/archive-node', { op: 'thread', threadId }).catch(err => {
+                console.error(`[ThreadArchiver] Failed to archive thread ${threadId}:`, err);
+            });
+            return;
+        }
+        this.threadArchiver?.archiveThread(threadId);
+    }
+
+    /** Removes the archives of chats that were deleted, purged or made incognito. */
+    private forgetThreadArchives(threadIds: string[]): void {
+        if (threadIds.length === 0) return;
+        if (GO_ARCHIVE_URL) {
+            goBridgePost(GO_ARCHIVE_URL, '/__alma_go/archive-node', { op: 'forget', threadIds }).catch(err => {
+                console.error('[ThreadArchiver] Failed to remove archives:', err);
+            });
+        } else if (this.threadArchiver) {
+            void this.threadArchiver.forget(threadIds);
+        } else {
+            this.archivesToForget.push(...threadIds);
+        }
+    }
+
     private initializeThreadArchiver(): void {
         // The Go server runs it (GO_ARCHIVE_URL).
         if (GO_ARCHIVE_URL) return;
@@ -45366,8 +45519,9 @@ ${result.logs}
             // start() schedules its first pass a couple of minutes out, off the
             // startup path. With no archive state yet that pass covers every
             // thread, so there is no separate synchronous first-run archive.
-            this.threadArchiver = new ThreadArchiver(workspacePath);
+            this.threadArchiver = new ThreadArchiver(workspacePath, databaseService.getOrCreateDefaultWorkspace().path);
             this.threadArchiver.start();
+            this.forgetThreadArchives(this.archivesToForget.splice(0));
         } catch (err) {
             console.error('[ThreadArchiver] Init error:', err);
         }

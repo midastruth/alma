@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -197,7 +198,17 @@ func winDir(p string) string {
 // Gemini) then ran on Alma's node, and on Windows an update stops every
 // program running from Alma's folder, so each Alma update killed those
 // agents in every Herdr terminal (Discord: sukkk).
+//
+// Nor has it the AppImage's own variables: they are about Alma's file, a
+// program started in a terminal took them for its own, and zsh runs every
+// command under the name in ARGV0.
 func CoreEnv(env []string, goos, execPath string) []string {
+	if goos == "linux" && lookup(env, "APPIMAGE") != "" {
+		env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+			k, _, _ := strings.Cut(kv, "=")
+			return k == "APPIMAGE" || k == "APPDIR" || k == "ARGV0" || k == "OWD"
+		})
+	}
 	win := goos == "windows"
 	isAbs, dir, sep, psep := path.IsAbs, path.Dir, ":", "/"
 	normalize := path.Clean
@@ -597,7 +608,7 @@ func (s *CoreSetup) trackLocked(phase string, work func(context.Context) error) 
 		if errors.As(err, &ie) {
 			s.errCode, s.errLog = ie.Code, ie.Log
 		} else if phase == "starting" {
-			s.errCode = "failed"
+			s.errCode = startFailure(s.err)
 		}
 		what := "start"
 		if phase == "installing" {
@@ -610,6 +621,16 @@ func (s *CoreSetup) trackLocked(phase string, work func(context.Context) error) 
 	s.onChange()
 	close(call.done)
 	return call.ok
+}
+
+// startFailure is the kind of a failed start. "admin" is Windows' own: a core
+// started from an administrator's terminal is there, but shut to Alma, and
+// trying again can't help (GitHub: alma-releases#1187).
+func startFailure(message string) string {
+	if strings.Contains(message, "cannot access its pipe") {
+		return "admin"
+	}
+	return "failed"
 }
 
 // startWith is HerdrCoreSetup.startWith: `herdr-core server <verb>`, from

@@ -9,22 +9,22 @@
 
 /* Quick Chat Home Screen & Lock Screen widget (QuickChatWidget.swift). */
 "Quick Chat" = "快速對話";
-"Jump straight into a new chat, Alma, voice input, or Agents." = "一鍵開啟新對話、開啟 Alma 主對話、語音輸入或檢視 Agent。";
+"Jump straight into a new chat, Alma, voice input, or Agents." = "一鍵開啟新對話、開啟 omalchemy 主對話、語音輸入或檢視 Agent。";
 "Choose what tapping the small or lock screen widget opens." = "選擇點選小號或鎖定畫面小工具時開啟的功能。";
 "Action" = "操作";
 "New Chat" = "新對話";
 "Voice Chat" = "語音對話";
 "Voice" = "語音";
 "Start a fresh conversation" = "快速開啟一段新對話";
-"Open Alma's main chat" = "直達 Alma 主對話";
-"Open Alma ready to listen" = "開啟 Alma 直接語音輸入";
+"Open Alma's main chat" = "直達 omalchemy 主對話";
+"Open Alma ready to listen" = "開啟 omalchemy 直接語音輸入";
 "Tap and speak right away" = "點開即可直接說話";
 "Check running agents" = "檢視正在執行的 Agent";
 "Ask Alma…" = "問點什麼…";
-"Ask Alma anything…" = "隨時向 Alma 提問…";
-"Message Alma…" = "給 Alma 發訊息…";
+"Ask Alma anything…" = "隨時向 omalchemy 提問…";
+"Message Alma…" = "給 omalchemy 發訊息…";
 "Speak now…" = "點選直接說話…";
 "View agents" = "檢視 Agent";
-"Alma · New Chat" = "Alma · 新對話";
-"Alma · Voice" = "Alma · 語音";
-"Alma · Agents" = "Alma · Agent";
+"Alma · New Chat" = "omalchemy · 新對話";
+"Alma · Voice" = "omalchemy · 語音";
+"Alma · Agents" = "omalchemy · Agent";

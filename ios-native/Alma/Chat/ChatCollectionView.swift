@@ -43,6 +43,8 @@ struct ChatCellEnvironment {
     /// A bot room or a bot's own chat: its rows are plain messenger bubbles
     /// (BotIMStream), not the agent chat's work log. Nil for every other chat.
     let botIM: BotIMKind?
+    /// Where a passage's Ask in Side Chat opens one; nil: not offered here.
+    let sideChatDoor: SideChatDoor?
     /// The computer's whole screen, over the chat.
     let openScreen: () -> Void
 
@@ -50,7 +52,7 @@ struct ChatCellEnvironment {
     @MainActor
     func differs(from other: Self) -> Bool {
         model !== other.model || personalChat != other.personalChat || holdSettledActivity != other.holdSettledActivity
-            || herdrComputer != other.herdrComputer || botIM != other.botIM
+            || herdrComputer != other.herdrComputer || botIM != other.botIM || sideChatDoor !== other.sideChatDoor
     }
 }
 
@@ -155,6 +157,7 @@ private struct ChatMessageCellHost: View {
         .environment(\.openOnComputer, env.openOnComputer)
         .environment(\.herdrComputer, env.herdrComputer)
         .environment(\.citeJumper, env.citeJumper)
+        .environment(\.sideChatDoor, env.sideChatDoor)
         .environment(\.holdSettledActivity, env.holdSettledActivity)
         .environment(\.longReplyRows, payload.longTail)
         .environment(\.rowSlices, box.slices)
@@ -216,6 +219,7 @@ struct ChatFooterPayload: Equatable {
     let retryStatus: RetryStatus?
     let compacting: Bool
     let lastError: String?
+    let cut: CutReply?
     let unsent: Bool
     let stoppedSteerCount: Int
     let personalChat: Bool
@@ -296,6 +300,9 @@ final class ChatListCollectionView: UICollectionView {
     var onWidthWillChange: ((CGFloat, CGFloat) -> Void)?
     private var lastLaidOutWidth: CGFloat = 0
     private(set) var isLayingOut = false
+    /// UIKit's own part of the pass: rows made and measured, the page fitted
+    /// to their heights.
+    private var measuresRows = false
 
     override func layoutSubviews() {
         let outer = isLayingOut
@@ -309,8 +316,20 @@ final class ChatListCollectionView: UICollectionView {
         } else if w > 0, lastLaidOutWidth == 0 {
             lastLaidOutWidth = w
         }
+        let within = measuresRows
+        measuresRows = true
         super.layoutSubviews()
+        measuresRows = within
         onLayoutPass?()
+    }
+
+    /// Rows lower than they were taken to be leave the page beyond its end.
+    /// UIKit has it glide back, for 0.3 s and over a distance the pass has
+    /// already made up for: the page came to rest a message above its end,
+    /// and the glide was taken for a reader scrolling up, so it was no longer
+    /// kept there as its pictures came in (postmortem/742).
+    override func setContentOffset(_ contentOffset: CGPoint, animated: Bool) {
+        super.setContentOffset(contentOffset, animated: animated && !measuresRows)
     }
 
     /// Puts a page being opened at its end before any row is made: the layout
@@ -355,7 +374,8 @@ struct ChatCollectionView: UIViewControllerRepresentable {
     let railGrip: TurnRailGrip
     let touchRipples: TouchRipples
     let stillWater: Bool
-    let onLoadEarlier: () -> Void
+    /// Gets the page before the first message. False: it didn't come.
+    let onLoadEarlier: () async -> Bool
     let onFollowChanged: (Bool) -> Void
     let onAtBottomChanged: (Bool) -> Void
     let onDraggingChanged: (Bool) -> Void
@@ -399,7 +419,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
     private var messageIdToSendKey: [String: String] = [:]
     private var isGenerating = false
     private var highlights = ChatListHighlights(flashedRow: nil, impactRow: nil, impactToken: 0, markedRow: nil, citeMark: nil, sendRipple: SendRipple())
-    private var footer = ChatFooterPayload(loadingEarlier: false, personalPatTailCount: 0, retryStatus: nil, compacting: false, lastError: nil, unsent: false, stoppedSteerCount: 0, personalChat: false, botIM: nil, browserGuide: nil)
+    private var footer = ChatFooterPayload(loadingEarlier: false, personalPatTailCount: 0, retryStatus: nil, compacting: false, lastError: nil, cut: nil, unsent: false, stoppedSteerCount: 0, personalChat: false, botIM: nil, browserGuide: nil)
 
     // Cached per-conversation walks
     private var walkSignature: (threadId: String, count: Int, firstId: String?, lastId: String?, generating: Bool, personalChat: Bool, patDates: [Date])?
@@ -419,7 +439,6 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
     private var imRows: [String: BotIMLayout.Row] = [:]
 
     // Callbacks & external collaborators
-    private var onLoadEarlier: (() -> Void)?
     private var onFollowChanged: ((Bool) -> Void)?
     private var onAtBottomChanged: ((Bool) -> Void)?
     private var onDraggingChanged: ((Bool) -> Void)?
@@ -491,11 +510,16 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
     // without recreating UIHostingConfiguration on every delta.
     let cellBoxes = NSMapTable<UICollectionViewCell, CellPayloadBox>.weakToStrongObjects()
     private let sendRippleBox = SendRippleBox()
-    private var cellFooterPayloads: [ObjectIdentifier: ChatFooterPayload] = [:]
+    private struct ChromeCacheKey: Equatable {
+        let item: ChatListItem
+        let footer: ChatFooterPayload
+    }
+    private var cellFooterPayloads: [ObjectIdentifier: ChromeCacheKey] = [:]
     private var lastNonStreamingMutationTick: Int = -1
 
     /// The next screen's rows, built while the page is still.
     let ahead = RowsAhead()
+    private let earlier = EarlierPages()
 
     override func loadView() {
         let root = UIView()
@@ -532,6 +556,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
             return Set(cv.indexPathsForVisibleItems.compactMap { source.itemIdentifier(for: $0) })
         }
         ahead.step = { [weak self] moving in self?.buildAhead(moving: moving) ?? false }
+        earlier.wanted = { [weak self] in self?.wantsEarlier ?? false }
         for gone in [UIApplication.didReceiveMemoryWarningNotification, UIApplication.didEnterBackgroundNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(letGoOfRowsAhead), name: gone, object: nil)
         }
@@ -904,6 +929,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
         retryStatus: RetryStatus?,
         compacting: Bool,
         lastError: String?,
+        cut: CutReply?,
         stoppedSteerCount: Int,
         browserGuide: Bool
     ) -> [ChatListItem] {
@@ -927,7 +953,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
             && (retryStatus != nil || messages.last?.role != .assistant || messages.last?.isPostedWhole == true) {
             out.append(.thinking)
         }
-        if lastError != nil {
+        if lastError != nil || cut != nil {
             out.append(.error)
         }
         if stoppedSteerCount > 0 && !generating {
@@ -988,7 +1014,8 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
         self.railGrip = view.railGrip
         self.touchRipples = view.touchRipples
         self.stillWater = view.stillWater
-        self.onLoadEarlier = view.onLoadEarlier
+        earlier.load = view.onLoadEarlier
+        defer { earlier.look() }
         self.onFollowChanged = view.onFollowChanged
         self.onAtBottomChanged = view.onAtBottomChanged
         self.onDraggingChanged = view.onDraggingChanged
@@ -1014,12 +1041,15 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
         let guide = guideWant.flatMap { view.closedGuides.contains($0.messageId) ? nil : $0 }
         if let guide { view.env.model.follow(guide) }
 
+        let cut = CutReply.of(view.messages, generating: view.isGenerating, lastError: view.lastError, room: view.env.botIM == .room)
+
         self.footer = ChatFooterPayload(
             loadingEarlier: view.loadingEarlier,
             personalPatTailCount: pats.tail.count,
             retryStatus: view.retryStatus,
             compacting: view.compacting && view.env.botIM == nil,
             lastError: view.lastError,
+            cut: cut,
             unsent: view.unsent,
             stoppedSteerCount: view.stoppedSteerCount,
             personalChat: view.env.personalChat,
@@ -1034,6 +1064,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
             retryStatus: view.retryStatus,
             compacting: view.compacting && view.env.botIM == nil,
             lastError: view.lastError,
+            cut: cut,
             stoppedSteerCount: view.stoppedSteerCount,
             browserGuide: guide != nil
         )
@@ -1152,6 +1183,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
 
     @objc private func shownAgain() {
         ahead.wake(after: RowsAhead.settled)
+        earlier.look()
     }
 
     /// Builds a row of the next screen, or a slice of one; whether there was
@@ -1296,24 +1328,21 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
     private func configureChromeCell(_ cell: UICollectionViewCell, item: ChatListItem) {
         guard let env else { return }
         let key = ObjectIdentifier(cell)
-        if cellFooterPayloads[key] == footer, cell.contentConfiguration != nil { return }
-        cellFooterPayloads[key] = footer
+        let cacheVal = ChromeCacheKey(item: item, footer: footer)
+        if cellFooterPayloads[key] == cacheVal, cell.contentConfiguration != nil { return }
+        cellFooterPayloads[key] = cacheVal
         cell.backgroundConfiguration = .clear()
 
-        let onLoadEarlier = self.onLoadEarlier
+        let earlier = self.earlier
         let footer = self.footer
         cell.contentConfiguration = UIHostingConfiguration {
             Group {
                 switch item {
                 case .loadEarlier:
                     Button {
-                        onLoadEarlier?()
+                        earlier.press()
                     } label: {
-                        if footer.loadingEarlier {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Text("Load earlier messages").font(.footnote)
-                        }
+                        EarlierPagesLabel(loading: footer.loadingEarlier)
                     }
                     .disabled(footer.loadingEarlier)
                     .frame(maxWidth: .infinity)
@@ -1339,6 +1368,8 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
                         ) {
                             Task { await env.model.retryLast() }
                         }
+                    } else if let cut = footer.cut {
+                        CutReplyRow(cut: cut, model: env.model)
                     }
                 case .stoppedSteers:
                     StoppedSteersRow(
@@ -1578,6 +1609,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
             }
             reportMetricsIfChanged()
             reportVisibleRailRows()
+            earlier.look()
         }
     }
 
@@ -1756,10 +1788,32 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
     }
 
     private func restorePrependAnchor(_ anchor: PrependAnchor) {
-        collectionView.layoutIfNeeded()
-        guard let ip = dataSource.indexPath(for: .message(anchor.sendKey)),
-              let attrs = collectionView.layoutAttributesForItem(at: ip) else { return }
-        setOffsetSafely(attrs.frame.minY - anchor.visualTopDelta, animated: false)
+        for _ in 0..<3 {
+            collectionView.layoutIfNeeded()
+            guard let ip = dataSource.indexPath(for: .message(anchor.sendKey)),
+                  let attrs = collectionView.layoutAttributesForItem(at: ip) else { return }
+            let target = attrs.frame.minY - anchor.visualTopDelta
+            guard abs(target - collectionView.contentOffset.y) > 0.5 else { return }
+            if collectionView.isDragging || collectionView.isDecelerating {
+                // The page came as the reader scrolls up to it: the finger
+                // keeps its hold and a fling runs on, only the origin moves.
+                isProgrammaticScroll = true
+                collectionView.contentOffset.y = target
+                lastObservedOffsetY = target
+                isProgrammaticScroll = false
+            } else {
+                setOffsetSafely(target, animated: false)
+            }
+        }
+    }
+
+    /// The reader is near the first message there is. A page at its end is
+    /// not on its way up, unless all of it fits and the first shows as well.
+    private var wantsEarlier: Bool {
+        guard isViewLoaded, view.window != nil, hasInitiallyPositioned, hasAppeared, items.first == .loadEarlier, !footer.loadingEarlier,
+              !railHeld, !isProgrammaticScroll, UIApplication.shared.applicationState == .active,
+              !follow || maxOffsetY - minOffsetY < 1 else { return false }
+        return collectionView.contentOffset.y - minOffsetY < visibleReadingHeight * EarlierPages.reach
     }
 
     // MARK: - Width Change Place Retention (Duo fold / iPad sidebar)
@@ -1878,6 +1932,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
     func handleThreadSwitched() {
         stopGlide()
         ahead.reset()
+        earlier.startOver()
         hasInitiallyPositioned = false
         userInteracted = false
         interactionGen &+= 1
@@ -1914,6 +1969,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
                   let freshIP = self.dataSource.indexPath(for: .message(sendKey)) else { return }
             _ = self.safeScrollToItem(freshIP, at: pos, animated: false)
             self.reportVisibleRailRows()
+            self.earlier.look()
         }
     }
 
@@ -1992,6 +2048,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
         updateAnswerProbeScrollTop()
         reportVisibleRailRows()
         ahead.moved(to: y, scrolled: !isProgrammaticScroll && !isFitting)
+        earlier.look()
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
@@ -2014,6 +2071,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
             }
         }
         reportVisibleRailRows()
+        earlier.look()
     }
 
     private func finishUserScroll(_ scrollView: UIScrollView) {

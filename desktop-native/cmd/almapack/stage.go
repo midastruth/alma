@@ -516,6 +516,9 @@ func (p *packer) stage() error {
 	}
 	optional("electron/skills/bundled", "bundled-skills")
 	optional("bin/alma", "cli/alma")
+	if err := p.almaExeStage(rs); err != nil { // gs1_goserver.go
+		return err
+	}
 	optional("bin/tui.mjs", "cli/tui.mjs")
 	optional("bin/alma-computer-use-mcp.mjs", "cli/alma-computer-use-mcp.mjs")
 	optional("electron/tts", "tts")
@@ -557,8 +560,10 @@ func (p *packer) stage() error {
 	}
 
 	// Update feed of the native app.
-	if err := os.WriteFile(filepath.Join(res, nupdate.ConfigFile), []byte(nupdate.ConfigText(p.feedURL, p.channel)), 0o644); err != nil {
-		return err
+	if p.feedURL != "" {
+		if err := os.WriteFile(filepath.Join(res, nupdate.ConfigFile), []byte(nupdate.ConfigText(p.feedURL, p.channel)), 0o644); err != nil {
+			return err
+		}
 	}
 
 	// mygo.json: desktop-native's, with what packaging adds.
@@ -646,6 +651,23 @@ func pruneNodeModules(dir, goos, goarch string) {
 		for _, a := range archs {
 			if pl.Name() != platform || a.Name() != arch {
 				os.RemoveAll(filepath.Join(ortBin, pl.Name(), a.Name()))
+			}
+		}
+	}
+	// On Linux its library is there twice (21 MB each): the addon asks for
+	// libonnxruntime.so.1, npm also unpacks it as libonnxruntime.so.1.21.0.
+	if own := filepath.Join(ortBin, "linux", arch); goos == "linux" && exists(filepath.Join(own, "libonnxruntime.so.1")) {
+		second, _ := filepath.Glob(filepath.Join(own, "libonnxruntime.so.*.*"))
+		for _, f := range second {
+			os.Remove(f)
+		}
+	}
+	// jieba-wasm is the same 4 MB four times; Node loads pkg/nodejs.
+	if jieba := filepath.Join(dir, "jieba-wasm", "pkg"); exists(filepath.Join(jieba, "nodejs")) {
+		builds, _ := os.ReadDir(jieba)
+		for _, b := range builds {
+			if b.Name() != "nodejs" {
+				os.RemoveAll(filepath.Join(jieba, b.Name()))
 			}
 		}
 	}
@@ -809,9 +831,11 @@ func macDocumentTypes() []any {
 
 func macInfoPlist() map[string]any {
 	return map[string]any{
-		"NSMicrophoneUsageDescription":          "Alma needs access to the microphone for speech-to-text transcription using Whisper.",
-		"NSCalendarsUsageDescription":           "Alma needs access to your calendars to query and manage events.",
-		"NSCalendarsFullAccessUsageDescription": "Alma needs full access to your calendars to query and manage events.",
+		"CFBundleName":                          brandName, // brand.go
+		"CFBundleDisplayName":                   brandName,
+		"NSMicrophoneUsageDescription":          brandName + " needs access to the microphone for speech-to-text transcription using Whisper.",
+		"NSCalendarsUsageDescription":           brandName + " needs access to your calendars to query and manage events.",
+		"NSCalendarsFullAccessUsageDescription": brandName + " needs full access to your calendars to query and manage events.",
 		"LSApplicationCategoryType":             "public.app-category.productivity",
 		// The built-in browser opens what the user types, plain http
 		// included: App Transport Security let WKWebView reach http

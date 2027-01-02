@@ -57,6 +57,10 @@ type effMsg struct {
 	src    *jsonx.Object
 	before float64
 	notes  bool // pushRow put a dispatch or reply note first
+	others bool // othersWords (memmsgs.go)
+	// parts hold notes in place of old tool outputs: they, not the stored
+	// message's, go to the model (uiMessage).
+	cleared bool
 }
 
 // effRow is the part of a stored row buildEffectiveMessages reads.
@@ -186,7 +190,7 @@ func buildEffective(rows []effRow, hostZone string) ([]*effMsg, error) {
 		for i, m := range messages {
 			if len(cleared[i]) > 0 && len(parts[i]) > 0 && &cleared[i][0] != &parts[i][0] {
 				c := *m
-				c.parts = cleared[i]
+				c.parts, c.cleared = cleared[i], true
 				messages[i] = &c
 			}
 		}
@@ -416,14 +420,14 @@ func pushRow(row effRow, parts []any, hasParts bool, hostZone string) (*effMsg, 
 	}
 	zone, _ := row.meta.Val("sentAtTimeZone").(string)
 	if row.role != "user" {
-		return &effMsg{parts: parts, hasParts: hasParts, role: row.role, id: row.msgID, meta: row.msgMeta, sentAt: row.createdAt, zone: zone, src: row.msg}, nil
+		return &effMsg{parts: parts, hasParts: hasParts, role: row.role, id: row.msgID, meta: row.msgMeta, sentAt: row.createdAt, zone: zone, src: row.msg, others: othersWords(row)}, nil
 	}
 	local, err := sentAtLocal(row.createdAt, zone, hostZone)
 	if err != nil {
 		return nil, err
 	}
 	line := "[Message sent-at: " + local + " (= " + row.createdAt + "); message time is not event/due/completion time.]"
-	return &effMsg{parts: append([]any{textPart(line)}, parts...), hasParts: true, role: row.role, id: row.msgID, meta: row.msgMeta, sentAt: row.createdAt, zone: zone, src: row.msg, notes: len(notes) > 0}, nil
+	return &effMsg{parts: append([]any{textPart(line)}, parts...), hasParts: true, role: row.role, id: row.msgID, meta: row.msgMeta, sentAt: row.createdAt, zone: zone, src: row.msg, others: othersWords(row), notes: len(notes) > 0}, nil
 }
 
 var zoneName = lazyre.New(`^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$`)
@@ -853,8 +857,8 @@ func effRows(msgs []any) ([]effRow, error) {
 func (s *Service) activePathThread(r *http.Request, db *sql.DB, id string) (*jsonx.Object, error) {
 	live := s.GoOwned != nil && s.GoOwned(id)
 	if readRepairInGo() {
-		if err := repairForRead(r.Context(), db, id, live); err != nil {
-			return nil, err
+		if t, err := repairAndRead(r.Context(), db, id, live); err != nil || t != nil {
+			return t, err
 		}
 	}
 	var t *jsonx.Object

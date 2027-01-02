@@ -102,7 +102,7 @@ func w1WrapLabel() string {
 	if runtime.GOOS == "darwin" {
 		k = "⌥Z"
 	}
-	return i18n.T("settings.ui.wordWrap", "Word Wrap") + " (" + k + ")"
+	return i18n.T("settings.ui.wordWrap", "Word wrap") + " (" + k + ")"
 }
 
 // w1ShowReveal is FilePreview's `revealTarget && !isEditing &&
@@ -147,7 +147,9 @@ func (a *App) w1ArtMdExtras(p *theme.Palette, s *artState, o *markdown.Options) 
 	o.OnLink = func(u string) {
 		if strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://") {
 			openExternal(u)
+			return
 		}
+		a.almaLinkOpen(u)
 	}
 	client, ctx := s.cl(a), a.ctx // a remote herdr pane's images are on its computer
 	o.LoadImage = func(u string) (ui.ImageSource, error) {
@@ -214,12 +216,16 @@ func (a *App) w1Ctx(d time.Duration) (context.Context, context.CancelFunc) {
 // to the lightbox in annotate mode for the dock's thread.
 func (a *App) w1AnnotateImage(c *ui.Context, s *artState) {
 	v := &s.files.view
-	if s.threadID == "" || a.client == nil || v.path == "" {
+	cl := s.cl(a)
+	if c1ArtIsAbs(v.path) {
+		cl = s.extCl(a)
+	}
+	if s.threadID == "" || cl == nil || v.path == "" {
 		return
 	}
-	u := a.client.ArtBinaryURL(s.wsID, v.path)
+	u := cl.ArtBinaryURL(s.wsID, v.path)
 	if c1ArtIsAbs(v.path) {
-		u = a.client.ArtExternalBinaryURL(v.path)
+		u = cl.ArtExternalBinaryURL(v.path)
 	}
 	name := path.Base(filepath.ToSlash(v.path))
 	if name == "" || name == "." || name == "/" {

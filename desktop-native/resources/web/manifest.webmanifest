@@ -1,6 +1,6 @@
 {
-    "name": "Alma",
-    "short_name": "Alma",
+    "name": "omalchemy",
+    "short_name": "omalchemy",
     "start_url": "/",
     "scope": "/",
     "display": "standalone",

@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/yetone/alma/desktop-native/internal/api"
+	"github.com/yetone/alma/desktop-native/internal/i18n"
 )
 
 // /api/update/* for the native app. In Electron the server answers them
@@ -231,7 +232,7 @@ func (a *App) k2UpdStatus() map[string]any {
 	}
 	name := mygo.App.Name()
 	if name == "" {
-		name = "Alma"
+		name = i18n.Brand("Alma")
 	}
 	return map[string]any{"name": name, "version": aboutVersion(), "autoUpdateSupported": supported, "autoUpdateStatus": status}
 }
@@ -358,7 +359,7 @@ func (a *App) k2UpdDownload(ctx context.Context) map[string]any {
 	}
 }
 
-// k2UpdInstall is quitAndInstall: "Restart Now" of the About page's
+// k2UpdInstall is quitAndInstall: "Restart now" of the About page's
 // dialog, when an update is staged (on the UI goroutine).
 func (a *App) k2UpdInstall() {
 	u := &aboutUpd
@@ -396,9 +397,9 @@ func k2UpdAsk(a *App, source string) bool {
 	res, err := mygo.Dialog.Message(mygo.MessageOptions{
 		Parent:        s.parent,
 		Type:          mygo.MessageQuestion,
-		Message:       "Restart Alma to install the update?",
+		Message:       i18n.Brand("Restart Alma to install the update?"),
 		Detail:        "Requested by " + source + ". Running tasks will be interrupted.",
-		Buttons:       []string{"Restart Now", "Later"},
+		Buttons:       []string{"Restart now", "Later"},
 		DefaultButton: 1,
 		CancelButton:  1,
 	})

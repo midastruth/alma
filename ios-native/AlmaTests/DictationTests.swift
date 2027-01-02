@@ -116,4 +116,192 @@ final class DictationTests: XCTestCase {
         XCTAssertEqual(d.state, .listening)
         d.cancel()
     }
+
+    // MARK: Engines whose words come at the end
+
+    private func wordsAfter(_ finish: @escaping @Sendable () async throws -> String?, limit: Duration = .seconds(5)) -> Dictation {
+        let d = Dictation()
+        d.settleTimeout = .milliseconds(50)
+        d.testPipe = { LatePipe(limit: limit, words: finish) }
+        return d
+    }
+
+    /// The computer's words take longer than the few seconds a recognizer
+    /// on the phone gets, and nothing is shown until they are here.
+    func testWordsThatComeAtTheEndAreWaitedFor() async {
+        let d = wordsAfter {
+            try await Task.sleep(for: .milliseconds(400))
+            return "从电脑来的话"
+        }
+        await d.start()
+        XCTAssertEqual(d.state, .listening)
+        XCTAssertTrue(d.wordsAfter)
+        XCTAssertEqual(d.transcript, "")
+        let words = await d.finish()
+        XCTAssertEqual(words, "从电脑来的话")
+        XCTAssertEqual(d.state, .idle)
+    }
+
+    /// What went wrong is said: there are no shown words to send instead.
+    func testWordsThatFailAtTheEndSayWhy() async {
+        let d = wordsAfter { throw ComputerSpeech.Failure(message: "The key was refused.") }
+        await d.start()
+        let words = await d.finish()
+        XCTAssertEqual(words, "")
+        XCTAssertEqual(d.state, .failed("The key was refused."))
+    }
+
+    /// The reason is still on show when the finger comes up after it: the
+    /// release asks for the words too.
+    func testLettingGoAfterAFailureLeavesTheReason() async {
+        let d = Dictation()
+        d.computer = { nil }
+        let before = UserDefaults.standard.string(forKey: DictationEngine.defaultsKey)
+        UserDefaults.standard.set(DictationEngine.computer.rawValue, forKey: DictationEngine.defaultsKey)
+        defer { UserDefaults.standard.set(before, forKey: DictationEngine.defaultsKey) }
+        await d.start()
+        guard case .failed = d.state else { return XCTFail("still \(d.state)") }
+        let words = await d.finish()
+        XCTAssertEqual(words, "")
+        XCTAssertEqual(d.state, .failed(String(localized: "Not connected to your computer.")))
+        XCTAssertFalse(d.canRetry, "nothing was said")
+        XCTAssertFalse(d.heardNothing)
+    }
+
+    /// What was said is kept when its words fail to come, and asked for again.
+    func testTheWordsCanBeAskedForAgain() async {
+        let pipe = AgainPipe([.failure(ComputerSpeech.Failure(message: "Couldn't reach the computer")),
+                              .failure(ComputerSpeech.Failure(message: "HTTP 500")), .success("好的")])
+        let d = Dictation()
+        d.testPipe = { pipe }
+        await d.start()
+        var words = await d.finish()
+        XCTAssertEqual(words, "")
+        XCTAssertEqual(d.state, .failed("Couldn't reach the computer"))
+        XCTAssertTrue(d.canRetry)
+        XCTAssertFalse(pipe.stopped)
+        words = await d.retry()
+        XCTAssertEqual(words, "")
+        XCTAssertEqual(d.state, .failed("HTTP 500"))
+        XCTAssertTrue(d.canRetry)
+        words = await d.retry()
+        XCTAssertEqual(words, "好的")
+        XCTAssertEqual(d.state, .idle)
+        XCTAssertFalse(d.canRetry)
+        XCTAssertTrue(pipe.stopped)
+        // And dropped with the message.
+        let other = AgainPipe([.failure(ComputerSpeech.Failure(message: "HTTP 500")), .success("晚了")])
+        d.testPipe = { other }
+        await d.start()
+        _ = await d.finish()
+        d.dismissFailure()
+        XCTAssertTrue(other.stopped)
+        XCTAssertFalse(d.canRetry)
+        words = await d.retry()
+        XCTAssertEqual(words, "")
+        XCTAssertEqual(d.state, .idle)
+    }
+
+    /// Let go and no words: said, where nothing was before (alma-releases#1198).
+    func testSilenceIsSaid() async {
+        let d = Dictation()
+        d.testPipe = { SilentPipe() }
+        await d.start()
+        let words = await d.finish()
+        XCTAssertEqual(words, "")
+        XCTAssertEqual(d.state, .idle)
+        XCTAssertTrue(d.heardNothing)
+        d.sayNothingHeard()
+        XCTAssertEqual(d.state, .failed(String(localized: "No words were heard. Try again.")))
+        XCTAssertFalse(d.canRetry)
+        // Dropped on purpose is not silence, and the next one starts clean.
+        await d.start()
+        XCTAssertFalse(d.heardNothing)
+        d.cancel()
+        XCTAssertFalse(d.heardNothing)
+        d.sayNothingHeard()
+        XCTAssertEqual(d.state, .idle)
+    }
+
+    func testWordsThatNeverComeFailInsteadOfWaitingForEver() async {
+        let d = wordsAfter({
+            try await Task.sleep(for: .seconds(3600))
+            return nil
+        }, limit: .milliseconds(200))
+        await d.start()
+        let words = await d.finish()
+        XCTAssertEqual(words, "")
+        guard case .failed = d.state else { return XCTFail("still \(d.state)") }
+        // The next one starts afresh, with an engine that types as you speak.
+        d.testPipe = { FakePipe() }
+        await d.start()
+        XCTAssertEqual(d.state, .listening)
+        XCTAssertFalse(d.wordsAfter)
+        d.cancel()
+    }
+
+    /// Cancelled while the computer is still at it: no words, no message.
+    func testCancelWhileTheWordsAreOnTheirWay() async {
+        let d = wordsAfter {
+            try await Task.sleep(for: .milliseconds(500))
+            return "太迟了"
+        }
+        await d.start()
+        let ending = Task { await d.finish() }
+        await wait { d.state == .finishing }
+        d.cancel()
+        let words = await ending.value
+        XCTAssertEqual(words, "")
+        XCTAssertEqual(d.state, .idle)
+    }
+
+    /// With the computer's engine chosen and no computer connected.
+    func testTheComputersEngineNeedsAComputer() async {
+        let before = UserDefaults.standard.string(forKey: DictationEngine.defaultsKey)
+        UserDefaults.standard.set(DictationEngine.computer.rawValue, forKey: DictationEngine.defaultsKey)
+        defer { UserDefaults.standard.set(before, forKey: DictationEngine.defaultsKey) }
+        let d = Dictation()
+        d.computer = { nil }
+        await d.start()
+        guard case .failed(let message) = d.state else { return XCTFail("still \(d.state)") }
+        XCTAssertEqual(message, String(localized: "Not connected to your computer."))
+    }
+}
+
+/// A pipe that shows nothing until `finish()`.
+private final class LatePipe: DictationPipe, @unchecked Sendable {
+    private let limit: Duration
+    private let words: @Sendable () async throws -> String?
+    init(limit: Duration, words: @escaping @Sendable () async throws -> String?) { (self.limit, self.words) = (limit, words) }
+    var settleTime: Duration? { limit }
+    func start(onText: @escaping @Sendable (String) -> Void,
+               onLevel: @escaping @Sendable (Double) -> Void,
+               onError: @escaping @Sendable (String) -> Void) async throws { onLevel(0.4) }
+    func finish() async throws -> String? { try await words() }
+    func stop() {}
+}
+
+/// Hears nothing anyone said.
+private final class SilentPipe: DictationPipe, @unchecked Sendable {
+    func start(onText: @escaping @Sendable (String) -> Void,
+               onLevel: @escaping @Sendable (Double) -> Void,
+               onError: @escaping @Sendable (String) -> Void) async throws { onLevel(0.02) }
+    func finish() async throws -> String? { "" }
+    func stop() {}
+}
+
+/// Keeps what it heard: each `finish()` gives the next answer.
+private final class AgainPipe: DictationPipe, @unchecked Sendable {
+    private let lock = NSLock()
+    private var answers: [Result<String, any Error>]
+    private var ended = false
+    var stopped: Bool { lock.withLock { ended } }
+    init(_ answers: [Result<String, any Error>]) { self.answers = answers }
+    var settleTime: Duration? { .seconds(5) }
+    var canAskAgain: Bool { true }
+    func start(onText: @escaping @Sendable (String) -> Void,
+               onLevel: @escaping @Sendable (Double) -> Void,
+               onError: @escaping @Sendable (String) -> Void) async throws { onLevel(0.4) }
+    func finish() async throws -> String? { try lock.withLock { answers.removeFirst() }.get() }
+    func stop() { lock.withLock { ended = true } }
 }

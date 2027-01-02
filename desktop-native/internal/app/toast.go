@@ -24,6 +24,7 @@ const (
 	toastMove      = 400 * time.Millisecond // transform, opacity, height 400ms
 	toastFontSize  = 13
 	toastTitleLH   = 13 * 1.5
+	toastMaxLines  = 6 // of a title, and of a description: Copy error has it all
 	toastDescLH    = 13 * 1.4
 	toastPadding   = 16
 	toastIconWidth = 16
@@ -76,6 +77,7 @@ func (a *App) showError(s string)             { a.pushToast(toastError, s, "") }
 // result, never on a.toasts[0]: a push can go to the Settings window's
 // stack (n4_swtoast.go), and a.toasts is the main one again by then.
 func (a *App) pushToast(k toastKind, t, d string) *toastItem {
+	a = a.artHost() // a dock App has no toaster of its own
 	var it *toastItem
 	if a.n4PushSettingsToast(func() { it = a.pushToast(k, t, d) }) {
 		return it
@@ -272,11 +274,14 @@ func (a *App) toaster(c *ui.Context, p *theme.Palette) {
 						} else if it.kind == f2ToastLoading {
 							ui.Box(c).Shrink(0).Margin(0, 4, 0, -3).Children(func() { f2ToastLoader(c, p.Dark) }) // f2_pl.go
 						}
-						col := ui.Column(c).Grow(1).Shrink(1).Gap(2)
+						// A path or a URL in an error is one word: the texts
+						// break it rather than run past the card under the
+						// button (GitHub: alma-releases#1169).
+						col := ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2)
 						col.Children(func() {
-							ui.Text(c, it.title).FontSize(toastFontSize).LineHeight(toastTitleLH / toastFontSize).FontWeight(500).TextColor(fg)
+							ui.Text(c, it.title).MinWidth(0).MaxLines(toastMaxLines).Ellipsis("…").FontSize(toastFontSize).LineHeight(toastTitleLH / toastFontSize).FontWeight(500).TextColor(fg)
 							if it.desc != "" {
-								ui.Text(c, it.desc).FontSize(toastFontSize).LineHeight(toastDescLH / toastFontSize).TextColor(descFg)
+								ui.Text(c, it.desc).MinWidth(0).MaxLines(toastMaxLines).Ellipsis("…").FontSize(toastFontSize).LineHeight(toastDescLH / toastFontSize).TextColor(descFg)
 							}
 						})
 						action, copyErr := it.action, it.action == "" && it.kind == toastError

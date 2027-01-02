@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/yetone/alma/desktop-native/internal/app"
+	"github.com/yetone/alma/desktop-native/internal/i18n"
 	"github.com/yetone/alma/desktop-native/internal/webfiles"
 )
 
@@ -19,6 +20,7 @@ import (
 var version string
 
 func main() {
+	i18n.Name = "omalchemy" // i18n/brand.go
 	if version != "" {
 		mygo.App.SetVersion(version)
 	}
@@ -26,7 +28,7 @@ func main() {
 	webfiles.Arrived = a.WebFileArrived
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:           "Alma",
+			Title:           i18n.Brand("Alma"),
 			BackgroundColor: "light-dark(#ffffff, #282c34)",
 			Content:         ui.View(a.View),
 		})

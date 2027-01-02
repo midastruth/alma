@@ -24,6 +24,7 @@ import (
 	"github.com/egoist/mygo/transfer"
 
 	"github.com/yetone/alma/desktop-native/internal/api"
+	"github.com/yetone/alma/desktop-native/internal/i18n"
 	"github.com/yetone/alma/desktop-native/internal/sidecar"
 )
 
@@ -645,7 +646,7 @@ func (a *App) gd1ConnectClientOnly(hostID, firstErr string) {
 			a.gd1Quit()
 			return true
 		}})
-		opts := mygo.MessageOptions{Type: mygo.MessageInfo, Title: "Alma", Message: copy.noHostMessage, Detail: copy.noHostDetail,
+		opts := mygo.MessageOptions{Type: mygo.MessageInfo, Title: i18n.Brand("Alma"), Message: copy.noHostMessage, Detail: copy.noHostDetail,
 			DefaultButton: 0, CancelButton: len(actions) - 1}
 		if hostID != "" {
 			if label == "" {

@@ -79,8 +79,8 @@ func hdsOnScreen(route string) bool {
 }
 
 // hdsAlmaRoute: route is one of Alma's side (a chat, a new chat, Team, a
-// date page), which Herdr only sends to Herdr's.
-func hdsAlmaRoute(route string) bool { return !herdr.IsAgentsPath(route) }
+// date page), which Herdr only sends to Herdr's. The inbox is of neither.
+func hdsAlmaRoute(route string) bool { return !herdr.IsAgentsPath(route) && route != ibxRoute }
 
 // The choices of Settings → General → Use.
 const (
@@ -124,9 +124,9 @@ func (a *App) hdsModeRow(c *ui.Context, p *theme.Palette) {
 		reset: reset,
 		control: func() {
 			if v, ok := s.rowSelect(c, p, "use-mode", cur, []selOpt{
-				{hdsModeBoth, T("settings.general.use.both", "Alma and Herdr")},
+				{hdsModeBoth, hdsNamed(T("settings.general.use.both", "Alma and Herdr"), a.hdsName())},
 				{hdsModeAlma, T("settings.general.use.almaOnly", "Alma only")},
-				{hdsModeHerdr, T("settings.general.use.herdrOnly", "Herdr only")},
+				{hdsModeHerdr, hdsNamed(T("settings.general.use.herdrOnly", "Herdr only"), a.hdsName())},
 			}); ok && v != cur {
 				almaOn, herdrOn := hdsModeSettings(v)
 				s.set("general.almaEnabled", almaOn)

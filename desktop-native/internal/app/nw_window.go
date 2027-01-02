@@ -87,7 +87,7 @@ func (a *App) nwOpen(id string) {
 	}
 	r := a.nwRoot()
 	if r.client == nil {
-		a.showToast(i18n.T("common.loading", "Loading..."))
+		a.showToast(i18n.T("common.loading", "Loading…"))
 		return
 	}
 	k := New()
@@ -143,7 +143,7 @@ var nwNewWindow = func(o mygo.WindowOptions) *mygo.Window {
 // the window it was opened from, so the new one doesn't hide it exactly.
 func nwOptions(k *App, from *mygo.Window) mygo.WindowOptions {
 	o := mygo.WindowOptions{
-		Title:                "Alma",
+		Title:                i18n.Brand("Alma"),
 		Width:                1200,
 		Height:               800,
 		MinWidth:             500, // as main.go
@@ -226,6 +226,9 @@ func (a *App) nwOpenThread(id string) {
 	w := a.nwWindowFor(id)
 	open := func() {
 		w.menusShowWindow()
+		if w.ibxOpenUnread(w.rcHostID(), "alma:"+id) { // ibx_open.go: unread messages open in the inbox
+			return
+		}
 		w.navigate(id)
 		w.ntFollowThread(id) // nt_follow.go
 	}

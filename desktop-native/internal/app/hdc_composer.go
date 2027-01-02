@@ -64,6 +64,11 @@ type hdcDraft struct {
 	mentions    []herdr.SlashCommand
 	mentionsFor string
 	mentionsAt  time.Time
+	// files: the folder's, for the "@" list (hdc_files.go); atQuery, what
+	// that list was last for, and pos, where the caret is.
+	files   hdcFiles
+	atQuery string
+	pos     hdcCaret
 	// picker: the model and thinking pickers (hdc_picker.go).
 	picker   hdcPicker
 	sel      int
@@ -219,6 +224,7 @@ func (a *App) hdcUpload(ps *hdcPaneSt, d *hdcDraft, f hdcFile, name string, imag
 		d.atts = append(d.atts, att)
 	}
 	b := ps.sel.Backend
+	machine := ps.sel.Machine
 	go func() {
 		data := f.data
 		var err error
@@ -233,7 +239,7 @@ func (a *App) hdcUpload(ps *hdcPaneSt, d *hdcDraft, f hdcFile, name string, imag
 		path := ""
 		if err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-			path, err = b.Upload(ctx, data, f.mime, name)
+			path, err = b.UploadTo(ctx, data, f.mime, name, machine)
 			cancel()
 		}
 		a.update(func() {
@@ -343,15 +349,29 @@ func (a *App) hdcPrompt(ps *hdcPaneSt, message string, interrupt bool, done func
 // hdcPromptBy is hdcPrompt with the send itself given: PromptWhenReady
 // for an agent just reopened (hdc_resend.go).
 func (a *App) hdcPromptBy(ps *hdcPaneSt, message string, interrupt bool, prompt func(*herdr.ChatBackend, context.Context, string, string) error, done func(error)) {
-	b, pane := ps.sel.Backend, ps.sel.Pane.ID
 	// Shown the moment it's sent (chat_sending.go), even in a new chat
 	// whose agent has written no transcript yet. A slash command isn't:
 	// it shows as its echo or on the terminal.
-	store, pending := a.hdcSt().store, ""
-	if store != nil && store.Backend == b && store.PaneID == pane && !strings.HasPrefix(strings.TrimSpace(message), "/") {
+	store, pending := a.hdcStoreOf(ps), ""
+	if store != nil && !strings.HasPrefix(strings.TrimSpace(message), "/") {
 		pending = store.Send(message)
 		ps.following, ps.wheelLeft = true, false
 	}
+	a.hdcPromptShown(ps, store, pending, message, interrupt, prompt, done)
+}
+
+// hdcStoreOf is the chat on screen when it is the pane's, else nil.
+func (a *App) hdcStoreOf(ps *hdcPaneSt) *herdr.ChatStore {
+	if st := a.hdcSt().store; st != nil && st.Backend == ps.sel.Backend && st.PaneID == ps.sel.Pane.ID {
+		return st
+	}
+	return nil
+}
+
+// hdcPromptShown is hdcPromptBy for a message store shows as pending already
+// ("" for none).
+func (a *App) hdcPromptShown(ps *hdcPaneSt, store *herdr.ChatStore, pending, message string, interrupt bool, prompt func(*herdr.ChatBackend, context.Context, string, string) error, done func(error)) {
+	b, pane := ps.sel.Backend, ps.sel.Pane.ID
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		if interrupt {
@@ -549,15 +569,18 @@ func (a *App) hdcComposer(c *ui.Context, p *theme.Palette, s *hdcState, ps *hdcP
 	if asked {
 		matches = herdr.MatchSlashCommands(herdr.MergeSlashCommands(a.ux34SlashCommands(sel, builtins), d.own), query)
 	}
-	// The "$" list: codex's skills, while a "$name" is typed at the end, as
-	// codex's own composer lists them (Discord: xsw); the "@" list: Claude
-	// Code's subagents, as its own lists them (X: @Michael25651150).
+	// The "$" list: codex's skills, while a "$name" is typed, as codex's own
+	// composer lists them (Discord: xsw); the "@" list: the folder's files,
+	// and Claude Code's subagents, as its own lists them (X: @Michael25651150).
 	mSigil := herdr.MentionSigil(agent)
-	mQuery, mAt, mAsked := "", 0, false
-	if !asked && mSigil != "" {
-		mQuery, mAt, mAsked = herdr.MentionQueryOf(mSigil, d.text)
+	var at hdcAt
+	if !asked {
+		b, paneID := sel.Backend, pane.ID
+		at = a.hdcAtCaret(d, agent, func(ctx context.Context, q string) []herdr.SlashCommand {
+			return b.FilesMatching(ctx, paneID, "", "", q)
+		})
 	}
-	if mAsked && (d.mentionsFor != agent || time.Since(d.mentionsAt) >= time.Minute) {
+	if at.sigil != "" && at.sigil == mSigil && (d.mentionsFor != agent || time.Since(d.mentionsAt) >= time.Minute) {
 		d.mentionsFor, d.mentionsAt = agent, time.Now()
 		b, paneID := sel.Backend, pane.ID
 		go func() {
@@ -572,8 +595,8 @@ func (a *App) hdcComposer(c *ui.Context, p *theme.Palette, s *hdcState, ps *hdcP
 		}()
 	}
 	sigil := "/"
-	if mAsked {
-		sigil, matches = mSigil, herdr.MatchMentions(mSigil, d.mentions, mQuery)
+	if at.sigil != "" {
+		sigil, matches = at.sigil, at.matches
 	}
 	if d.closed && d.closedAt != d.text {
 		d.closed = false
@@ -583,11 +606,11 @@ func (a *App) hdcComposer(c *ui.Context, p *theme.Palette, s *hdcState, ps *hdcP
 		d.sel = 0
 	}
 	pick := func(cmd herdr.SlashCommand) {
-		if mAsked {
-			d.text = d.text[:mAt] + herdr.MentionText(mSigil, cmd.Name) + " "
-		} else {
-			d.text = "/" + cmd.Name + " "
+		if at.sigil != "" {
+			d.take(at, cmd)
+			return
 		}
+		d.text = "/" + cmd.Name + " "
 		d.caret, d.focus = utf8.RuneCountInString(d.text), true
 	}
 
@@ -663,12 +686,14 @@ func (a *App) hdcComposer(c *ui.Context, p *theme.Palette, s *hdcState, ps *hdcP
 		if dark {
 			bg = p.Foreground.Alpha(.04)
 		}
-		ring := float32(.5)
-		lift := float32(.04)
+		// The hairline Alma's composer has, a shade firmer while it is typed
+		// in. Half a point of it was gone on a white chat the moment the
+		// field lost the focus (GitHub: alma-releases#1170).
+		line := p.Border
 		if focused {
-			ring, lift = 1, .06
+			line = p.Border.Mix(p.Foreground, .14)
 		}
-		card.Background(bg).Shadow(0, 0, 0, ring, p.Border).Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, lift))
+		card.Background(bg).Shadow(0, 0, 0, 1, fadeColor(card, "line", line, 150*time.Millisecond))
 		w3Composer(card) // w3_retro.go: under a retro theme the field is the well, as Alma's composer
 		if dragging {
 			card.Border(1, p.Foreground.Alpha(.4)).BorderStyle(ui.BorderDashed)
@@ -695,12 +720,22 @@ func (a *App) hdcComposer(c *ui.Context, p *theme.Palette, s *hdcState, ps *hdcP
 				}
 				kept := hdcKeepOn(c, list, cur, func(cs *hdcCite) string { return "c" + strconv.Itoa(cs.id) }, hdcLeaveD)
 				list.Children(func() {
-					for _, k := range kept {
-						// One of several taken off folds away; the others close up.
-						hdcReveal(c, k.Key, !k.Leaving || len(d.cites) == 0, func() {
-							a.hdcCitePending(c, p, ps, d, k.V)
-						})
-					}
+					ctPendingList(c, "cite-list", len(d.cites), func(added func(int, ui.Element)) { // ct_cite.go
+						i := 0
+						for _, k := range kept {
+							row := ui.Column(c.Key(k.Key)).FillWidth().Shrink(0)
+							if !k.Leaving {
+								added(i, row)
+								i++
+							}
+							row.Children(func() {
+								// One of several taken off folds away; the others close up.
+								hdcReveal(c, "in", !k.Leaving || len(d.cites) == 0, func() {
+									a.hdcCitePending(c, p, ps, d, k.V)
+								})
+							})
+						}
+					})
 				})
 			})
 			hdcReveal(c, "atts", len(d.atts) > 0, func() {
@@ -815,6 +850,7 @@ func (a *App) hdcComposer(c *ui.Context, p *theme.Palette, s *hdcState, ps *hdcP
 				ta.SetTextSelection(d.caret, d.caret)
 				d.caret = -1
 			}
+			d.noteCaret(c, ta)
 			d.hdcMarks(c, ta, p, builtins, mSigil) // cmp_marks.go
 			if ta.Focused() && d.edit != "" {
 				a.cmp.hdcEdit = d // Esc leaves the edit (hdcEditEscape)
@@ -846,6 +882,9 @@ func (a *App) hdcComposer(c *ui.Context, p *theme.Palette, s *hdcState, ps *hdcP
 				}
 				a.hdcOngoingButton(c, p, ps.sel, ps) // hd_ongoing.go: set a goal or a loop
 				a.hdcSsButton(c, p, ps, d)           // hdc_sched_send.go: schedule a send
+				// The order of Alma's own composer (composer.go): the shield,
+				// the model and its thinking, then how full the context is.
+				suppressAuto := a.hdcPermChip(c, p, ps, a.hdcRestartOf(sel), st.Settings)
 				onModel, onCompact := a.hdcQuickCommands(ps, pane, builtins, onSent)
 				// hdc_picker.go: the same model and thinking pickers as a new
 				// chat's; hdc_sessioninfo.go: model · effort for an agent that
@@ -853,11 +892,10 @@ func (a *App) hdcComposer(c *ui.Context, p *theme.Palette, s *hdcState, ps *hdcP
 				if !a.hdcModelPickers(c, p, ps, d, pane, st.Settings, onModel, onCompact, onSent) {
 					hdcComposerInfo(c, p, st.Settings, onModel)
 				}
-				suppressAuto := a.hdcPermChip(c, p, ps, a.hdcRestartOf(sel), st.Settings)
-				hdcModeChip(c, p, st.Settings, suppressAuto) // other Claude sub-modes (plan, acceptEdits)
-				hdcAccountName(c, p, pane.Account)           // hds_accounts.go
-				ui.Box(c.Key("spacer")).Grow(1)
+				hdcModeChip(c, p, st.Settings, suppressAuto) // the session's own modes (plan, accept edits)
 				hdcContextMeter(c, p, st.Settings, onCompact)
+				hdcAccountName(c, p, pane.Account) // hds_accounts.go
+				ui.Box(c.Key("spacer")).Grow(1)
 				a.hdcPromptOptAction(c, p, ps.key, d)
 				a.hdcSendButton(c, p, d, pane.AgentStatus == "working", expanded, func() {
 					d.interrupt = a.hdcInterrupts(false, pane.AgentStatus == "working")
@@ -962,7 +1000,7 @@ func (a *App) hdcSuggestion(c *ui.Context, p *theme.Palette, ps *hdcPaneSt, d *h
 	if p.Dark {
 		bg = p.Foreground.Alpha(.04)
 	}
-	b.Background(bg).Shadow(0, 0, 0, .5, p.Border)
+	b.Background(bg).Shadow(0, 0, 0, 1, p.Border)
 	if fill {
 		b.FillWidth()
 	} else {
@@ -1067,7 +1105,7 @@ func (a *App) hdcAttTile(c *ui.Context, p *theme.Palette, ps *hdcPaneSt, d *hdcD
 // hdcAnnotateAtt marks up an attached image in the lightbox; the result
 // takes the attachment's place.
 func (a *App) hdcAnnotateAtt(ps *hdcPaneSt, x *hdcAtt) {
-	u := hdcImageURL(ps.sel.Backend, x.path)
+	u := hdcImageURLFor(ps.sel, x.path)
 	if x.data != nil && x.thumb != nil {
 		// The bytes are here already: the lightbox needn't fetch them.
 		if s := a.gw(); s.full[u] == nil || s.full[u].failed {
@@ -1082,7 +1120,7 @@ func (a *App) hdcAnnotateAtt(ps *hdcPaneSt, x *hdcAtt) {
 
 // hdcSlashPicker is the PromptsPicker of the agent's commands, over the box.
 // sigil is what the names are typed after: "/" for commands, "$" for
-// codex's skills, "@" for Claude Code's subagents.
+// codex's skills, "@" for Claude Code's subagents and the folder's files.
 func (a *App) hdcSlashPicker(c *ui.Context, p *theme.Palette, d *hdcDraft, anchor ui.Element, matches []herdr.SlashCommand, open bool,
 	sigil string, pick func(herdr.SlashCommand)) {
 	if !open && !d.pop.open && !d.pop.pres.leaving {
@@ -1097,20 +1135,30 @@ func (a *App) hdcSlashPicker(c *ui.Context, p *theme.Palette, d *hdcDraft, ancho
 	a.cmpCard(c, p, anchor, &d.pop, 320, 8, func(panel ui.Element) {
 		panel.KeepFocus()
 		ui.Column(c).Radius(radiusMd).Border(1, p.Border).Background(p.Popover).Clip().Children(func() {
-			title := i18n.T("chat.commands", "Commands")
-			switch sigil {
-			case "$":
-				title = i18n.T("chat.skills.title", "Skills")
-			case "@":
-				title = i18n.T("herdr.composer.subagents", "Subagents")
+			// x is the rows' own inset: the words start where the icons do.
+			title := func(files bool, x float32) {
+				s := i18n.T("chat.commands", "Commands")
+				switch {
+				case files:
+					s = i18n.T("artifactsUi.tabFiles", "Files")
+				case sigil == "$":
+					s = i18n.T("chat.skills.title", "Skills")
+				case sigil == "@":
+					s = i18n.T("herdr.composer.subagents", "Subagents")
+				}
+				ui.Text(c, s).FontSize(textXs).LineHeight(lhXs).FontWeight(500).TextColor(p.MutedForeground).Padding(4.875, x)
 			}
-			ui.Text(c, title).FontSize(textXs).LineHeight(lhXs).FontWeight(500).TextColor(p.MutedForeground).Padding(4.875, 6.5)
+			title(len(matches) > 0 && hdcAtFile(matches[0]), 9.75)
 			ui.Scroll(c).MaxHeight(240).Padding(3.25).Children(func() {
 				hov := -1
 				for i, cmd := range matches {
+					file := hdcAtFile(cmd)
+					if file && i > 0 && !hdcAtFile(matches[i-1]) {
+						title(true, 6.5)
+					}
 					it := cmpSlashItem{kind: cmpSlashACP, id: cmd.Name, name: cmd.Name, label: sigil + cmd.Name,
 						desc: strings.Join(strings.Fields(cmd.Description), " "), hint: strings.TrimSuffix(strings.TrimPrefix(cmd.Hint, "<"), ">")}
-					row := ui.ButtonBase(c.Key("c-"+cmd.Name)).Gap(6.5).Padding(4.875, 6.5).Radius(radiusSm).AlignItems(ui.Center).Label(it.label)
+					row := ui.ButtonBase(c.Key("c-"+cmd.Source+"-"+cmd.Name)).Gap(6.5).Padding(4.875, 6.5).Radius(radiusSm).AlignItems(ui.Center).Label(it.label)
 					if row.Hovered() {
 						hov = i
 					}
@@ -1121,6 +1169,10 @@ func (a *App) hdcSlashPicker(c *ui.Context, p *theme.Palette, d *hdcDraft, ancho
 						row.Background(p.Foreground.Alpha(0.05))
 					}
 					row.Transition(colorFade(150 * time.Millisecond)).Children(func() {
+						if file {
+							hdcFileRow(c, p, cmd)
+							return
+						}
 						icon := luTerminal
 						if sigil == "@" {
 							icon = luAtSign

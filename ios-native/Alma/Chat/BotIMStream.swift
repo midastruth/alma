@@ -60,12 +60,14 @@ enum BotIMLayout {
             let side: Side = m.role == .user ? .mine : .theirs
             let author: BotAuthorMeta? = side == .mine ? nil : BotAuthorMeta(m.metadata.raw["botAuthor"])
             // Who is talking: you, or the bot that wrote this turn. Two bots
-            // in a room are two senders, so their bubbles never group.
+            // in a room are two senders, so their bubbles never group; nor do
+            // one bot's from two models, as the group's head names one.
             let sender: String
             if side == .mine {
                 sender = "you"
             } else if let author {
                 sender = "bot:" + (author.botId.isEmpty ? author.name : author.botId)
+                    + (kind == .room ? "\n" + (author.ran ?? "") : "")
             } else {
                 sender = "bot:"
             }
@@ -100,17 +102,10 @@ enum BotIMLayout {
     /// something in it — words, a picture or a file. A turn of only breaking
     /// work and tool calls has none.
     static func draws(_ m: ChatMessage) -> Bool {
-        guard m.role != .system else { return false }
-        if m.metadata.isCompactionSummary || m.metadata.isCompactionIndicator { return false }
-        if m.isHiddenRepeat || m.isSilentReply { return false }
-        if m.role == .user, m.metadata.raw["personalNudge"]?.bool == true { return false }
-        // Startup recovery's envelope (RecoveryMessage.swift) is the model's,
-        // not something the user said: the "[System: The app was restarted…"
-        // text drew as the user's own bubble in a bot DM (yetone, 12-22).
-        if m.isRecoveryInjected { return false }
-        // A reply that only ran `alma herdr new|send|card` still draws, as
-        // the chat's card (yetone, 12-22).
-        return m.imHasContent || !m.imHerdrChats.isEmpty
+        guard !m.isMachineRow else { return false }
+        // A reply that only ran `alma herdr new|send|card` or emitted a
+        // widget card still draws (yetone, 12-22).
+        return m.imHasContent || !m.imHerdrChats.isEmpty || !m.imWidgets.isEmpty
     }
 
     /// A room's face and the gap after it.
@@ -221,6 +216,12 @@ extension ChatMessage {
     /// main conversation, now Alma's DM, lost them).
     var imHerdrChats: [HerdrChatMade] {
         role == .assistant ? HerdrChatMade.find(in: parts) : []
+    }
+
+    /// Finished interactive HTML cards emitted by the bot (widgetRenderer or
+    /// `alma send widget`), drawn under its bubble.
+    var imWidgets: [Part] {
+        role == .assistant ? parts.filter { $0.widgetHTML != nil } : []
     }
 }
 
@@ -376,7 +377,7 @@ struct BotIMRow: View {
            let author = BotAuthorMeta(original.metadata.raw["botAuthor"]), !author.name.isEmpty {
             return author.name
         }
-        if let id = thread?.threadId, let bot = app?.bots.bots.first(where: { $0.dmThreadId == id }) {
+        if let id = thread?.threadId, let bot = app?.bots.bots.first(where: { $0.dmThreadId == id }) ?? app?.bots.topicBot(for: id) {
             return bot.name
         }
         return "Alma"
@@ -403,22 +404,40 @@ struct BotIMRow: View {
     private var bubbleColumn: some View {
         VStack(alignment: info.side == .mine ? .trailing : .leading, spacing: 3) {
             if info.kind == .room, info.groupHead, let author = info.author, !author.name.isEmpty {
-                Text(author.name)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.Text.secondary)
-                    .lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(author.name)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.Text.secondary)
+                        .layoutPriority(1)
+                    // The harness and the model it was written with: a room
+                    // said only who (X: @ycyc0421).
+                    if let ran = author.ran {
+                        Text(ran)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.Text.tertiary)
+                    }
+                }
+                .lineLimit(1)
+                .accessibilityElement(children: .combine)
             }
             if message.imHasContent {
                 bubble
                     .contentShape(.contextMenuPreview, shape)
                     .contextMenu { menu }
             }
-            // The herdr chats the reply handed work to, at the bubble's
-            // width (the card keeps 40pt clear at its trailing edge).
-            ForEach(message.imHerdrChats) { chat in
-                PersonalHerdrCard(made: chat)
-                    .frame(width: maxBubble.map { $0 + 40 })
+            // The herdr chats the reply handed work to, at the bubble's width.
+            if !message.imHerdrChats.isEmpty {
+                HerdrChatRows(chats: message.imHerdrChats)
+                    .frame(width: maxBubble)
                     .padding(.top, 3)
+            }
+            // Interactive artifact cards (widgetRenderer / `alma send widget`).
+            ForEach(Array(message.imWidgets.enumerated()), id: \.offset) { _, part in
+                if let html = part.widgetHTML {
+                    WidgetView(part: part, html: html)
+                        .frame(width: maxBubble.map { $0 + 36 })
+                        .padding(.top, 4)
+                }
             }
             // The emoji put on it, under the bubble; a tap takes one off.
             ReactionChips(message: message, alignment: info.side == .mine ? .trailing : .leading)
@@ -445,7 +464,7 @@ struct BotIMRow: View {
                     .frame(maxWidth: maxContent, alignment: info.side == .mine ? .trailing : .leading)
             }
             ForEach(files) { part in
-                ChatFilePart(part: part)
+                ChatFilePart(part: part, look: .bubble(ink))
                     .frame(maxWidth: maxContent, alignment: info.side == .mine ? .trailing : .leading)
             }
             // A greeting at Christmas hangs a stocking (Christmas.swift).

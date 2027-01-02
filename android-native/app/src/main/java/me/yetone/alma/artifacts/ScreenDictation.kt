@@ -100,7 +100,25 @@ class Dictation {
     var level by mutableDoubleStateOf(0.0)
         private set
 
+    /** The engine gives its words only once listening stops, so none while
+     *  talking is no sign of nothing heard. */
+    var wordsAfter by mutableStateOf(false)
+        private set
+    /** The paired computer, for the engine that uses its speech service.
+     *  Tests put their own here. */
+    internal var computer: () -> me.yetone.alma.networking.Backend? = { me.yetone.alma.app.AlmaApplication.app.api?.backend }
+
     val isActive: Boolean get() = state == State.Starting || state == State.Listening || state == State.Finishing
+    /** The last dictation was let go and no words came of it. */
+    var heardNothing = false
+        private set
+    /** The words failed to come, and what was said is still here to ask
+     *  for them again ([retry]). */
+    var canRetry by mutableStateOf(false)
+        private set
+    private var unanswered: DictationPipe? = null
+    /** The loudest it got: whether the microphone heard anything at all. */
+    private var loudest = 0.0
 
     companion object {
         /** Snapshot state: the Christmas music makes way for it. */
@@ -124,6 +142,7 @@ class Dictation {
         /** How long to wait for the last words to settle after letting go;
          *  past it, the words shown are the words sent. */
         const val SETTLE_TIMEOUT_MS = 3_000L
+        const val NOTHING_HEARD = "No words were heard. Try again."
 
         fun authorized(): Boolean =
             ContextCompat.checkSelfPermission(Platform.context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -168,8 +187,11 @@ class Dictation {
     fun start(record: Boolean = false) {
         if (isActive) return
         stopSample()
+        forgetUnanswered()
         transcript = ""
         level = 0.0
+        loudest = 0.0
+        heardNothing = false
         lastRecording?.file?.delete()
         lastRecording = null
         // Talking over a voice message, or over Alma reading, helps no one.
@@ -178,6 +200,13 @@ class Dictation {
         if (this !in live) live.add(this)
         state = State.Starting
         val engine = DictationEngine.current
+        // Said before the microphone is asked about: there is nothing to
+        // record for without the computer.
+        val paired = if (engine == DictationEngine.Computer) computer() else null
+        if (engine == DictationEngine.Computer && paired == null) {
+            state = State.Failed("Not connected to your computer.")
+            return
+        }
         if (!authorized()) {
             state = State.Failed(
                 if (engine.usesSystem) "Allow Alma to use the microphone and speech recognition in Settings."
@@ -200,6 +229,11 @@ class Dictation {
                     return
                 }
                 DoubaoPipe(keys)
+            }
+            DictationEngine.Computer -> ComputerPipe { said ->
+                // Asked for again, the road there may be a new one.
+                val road = computer() ?: throw ComputerSpeech.Failure("Not connected to your computer.")
+                ComputerSpeech.words(said, road)
             }
             DictationEngine.System, DictationEngine.Alma -> if (
                 !SpeechRecognizer.isRecognitionAvailable(Platform.context) ||
@@ -236,6 +270,7 @@ class Dictation {
             }
         }
         this.pipe = pipe
+        wordsAfter = pipe.settleMs != null
         // The system recognizer listens in its own process, so its audio
         // never reaches the app: with it a hold-to-talk sends words only.
         if (record && pipe !is AudioPipe) {
@@ -266,6 +301,7 @@ class Dictation {
                         onMain.post {
                             if (this@Dictation.pipe === pipe) {
                                 level = l
+                                loudest = max(loudest, l)
                                 // The meter goes live with the first audio,
                                 // not when the engine says it is ready.
                                 if (state == State.Starting) state = State.Listening
@@ -323,6 +359,9 @@ class Dictation {
     /** Stop listening and hand back what was heard, once the engine has
      *  settled the last words. Empty if dictation was cancelled meanwhile. */
     suspend fun finish(): String {
+        // Never began: why is on show, and stays so.
+        if (state is State.Failed) return ""
+        val asked = isActive
         val pipe = this.pipe
         // The recording ends at the release, not when the words settle.
         val rec = recorder
@@ -333,15 +372,78 @@ class Dictation {
         }
         if (state == State.Listening && pipe != null) {
             state = State.Finishing
-            // An engine slow to settle keeps the words already shown.
-            val settled = kotlinx.coroutines.withTimeoutOrNull(SETTLE_TIMEOUT_MS) { pipe.finish() }
+            var failure: String? = null
+            val settled = kotlinx.coroutines.withTimeoutOrNull(pipe.settleMs ?: SETTLE_TIMEOUT_MS) {
+                try {
+                    Settled(pipe.finish())
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    failure = e.message ?: "The connection may be slow. Try again."
+                    Settled(null)
+                }
+            }
             if (this.pipe !== pipe || state != State.Finishing) return ""
-            if (settled != null) transcript = settled
+            // An engine slow to settle keeps the words already shown; one
+            // whose words come only at the end has none to keep.
+            if (settled == null && wordsAfter) failure = "The words took too long to come. Try again."
+            failure?.let { message ->
+                Log.app.error("dictation: no words from the engine")
+                lastRecording?.file?.delete()
+                lastRecording = null
+                // What was said stays, where the engine keeps it, to ask
+                // for its words again.
+                val again = pipe.takeIf { it.canAskAgain }
+                if (again != null) this.pipe = null
+                cancel()
+                unanswered = again
+                canRetry = again != null
+                state = State.Failed(message)
+                return ""
+            }
+            settled?.words?.let { transcript = it }
         }
         val text = transcript.trim()
+        val heard = loudest
         cancel()
+        if (asked && text.isEmpty()) {
+            heardNothing = true
+            Log.app.info("dictation: no words, loudest ${"%.2f".format(heard)}")
+        }
         return text
     }
+
+    /** Ask once more for the words of what was said. Empty when they fail
+     *  to come again; the reason is then on show as before. */
+    suspend fun retry(): String {
+        val pipe = unanswered
+        if (state !is State.Failed || pipe == null) return ""
+        unanswered = null
+        canRetry = false
+        this.pipe = pipe
+        state = State.Listening
+        return finish()
+    }
+
+    private fun forgetUnanswered() {
+        unanswered?.stop()
+        unanswered = null
+        canRetry = false
+    }
+
+    /** Where the pill is the only place to say it: nothing was heard, and
+     *  the pill goes again by itself. */
+    fun sayNothingHeard() {
+        if (!heardNothing || state != State.Idle) return
+        val said = State.Failed(NOTHING_HEARD)
+        state = said
+        main.launch {
+            delay(3_000)
+            if (state === said) dismissFailure()
+        }
+    }
+
+    private class Settled(val words: String?)
 
     /** Hand over the last recording; the caller owns the file from here. */
     fun takeRecording(): me.yetone.alma.chat.VoiceRecording? = lastRecording.also { lastRecording = null }
@@ -355,6 +457,8 @@ class Dictation {
     }
 
     fun cancel() {
+        heardNothing = false
+        forgetUnanswered()
         stopSample()
         dropRecording()
         pipe?.stop()
@@ -367,6 +471,7 @@ class Dictation {
 
     fun dismissFailure() {
         if (state is State.Failed) state = State.Idle
+        forgetUnanswered()
     }
 
     /** A listening pill with words arriving, for screenshot runs on an
@@ -407,8 +512,15 @@ interface DictationPipe {
     suspend fun start(onText: (String) -> Unit, onLevel: (Double) -> Unit, onError: (String) -> Unit)
     /** Stop the microphone and return the final words, for engines that
      *  settle them only after the audio ends; null keeps what was shown.
-     *  `stop()` still follows. */
+     *  `stop()` still follows. Throws, with words for the reader, when an
+     *  engine whose words come only now has none. */
     suspend fun finish(): String? = null
+    /** How long [finish] may take, for an engine whose words come only from
+     *  it; null for one that shows them while the reader talks. */
+    val settleMs: Long? get() = null
+    /** [finish] failed, and called once more would ask again for the same
+     *  words: until [stop]. */
+    val canAskAgain: Boolean get() = false
     fun stop()
 }
 
@@ -653,7 +765,10 @@ fun DictationPill(
     val reduceMotion = LocalReduceMotion.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val finishing = dictation.state == Dictation.State.Finishing
-    val canSend = dictation.state == Dictation.State.Listening && dictation.transcript.trim().isNotEmpty()
+    val failed = dictation.state is Dictation.State.Failed
+    // With no words on show too: the last ones may still be on their way,
+    // and if none are, the reader is told so.
+    val canSend = dictation.state == Dictation.State.Listening || dictation.canRetry
     val fg = if (prominent) Color.White else Theme.Text.primary
     val fgDim = if (prominent) Color.White.copy(alpha = 0.55f) else Theme.Text.secondary
     val composer = Theme.Surface.composer
@@ -661,7 +776,8 @@ fun DictationPill(
     Row(
         modifier
             .then(if (prominent || plain) Modifier else Modifier.clip(CircleShape).background(composer))
-            .padding(vertical = 2.dp)
+            // Plain, it is the height of the field it stands in for.
+            .padding(vertical = if (plain) 0.dp else 2.dp)
             .heightIn(min = 36.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -692,7 +808,7 @@ fun DictationPill(
                     } else {
                         HeadTruncatedText(dictation.transcript, fgDim)
                     }
-                    is Dictation.State.Failed -> T(s.message, IosFont.subheadline, Theme.Text.destructive, maxLines = 1)
+                    is Dictation.State.Failed -> T(s.message, IosFont.subheadline, Theme.Text.destructive, maxLines = 3)
                     else -> if (e) {
                         T("Listening…", IosFont.subheadline, fgDim, maxLines = 1)
                     } else {
@@ -714,13 +830,16 @@ fun DictationPill(
 
         val sendAlpha by animateFloatAsState(if (canSend || finishing) 1f else 0.35f, Motion.snappy(), label = "send-alpha")
         val onButton = if (prominent) Color(0xFF121212) else Color.White
-        Box(
+        if (!failed || dictation.canRetry) Box(
             Modifier.padding(end = 4.dp).size(30.dp)
-                .semantics { contentDescription = sendLabel }
+                .semantics { contentDescription = if (failed) "Try again" else sendLabel }
                 .pressable(enabled = canSend) {
                     scope.launch {
-                        val text = dictation.finish()
-                        if (text.isEmpty()) return@launch
+                        val text = if (dictation.canRetry) dictation.retry() else dictation.finish()
+                        if (text.isEmpty()) {
+                            dictation.sayNothingHeard()
+                            return@launch
+                        }
                         Haptics.impact(Haptics.Impact.Light)
                         onSend(text)
                     }
@@ -733,7 +852,7 @@ fun DictationPill(
             if (finishing) {
                 me.yetone.alma.design.Spinner(size = 16.dp, color = onButton)
             } else {
-                Sym(sendSymbol, IosFont.footnote.bold, onButton)
+                Sym(if (failed) "arrow.clockwise" else sendSymbol, IosFont.footnote.bold, onButton)
             }
         }
     }

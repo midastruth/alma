@@ -22,6 +22,8 @@ final class LocalASRTests: XCTestCase {
         XCTAssertEqual(DictationEngine.alma.models, [.senseVoice])
         XCTAssertTrue(DictationEngine.alma.usesApple)
         XCTAssertFalse(DictationEngine.senseVoice.usesApple)
+        XCTAssertTrue(DictationEngine.computer.models.isEmpty)
+        XCTAssertFalse(DictationEngine.computer.usesApple, "nothing is heard by Apple's recognizer")
         XCTAssertEqual(ASRModel.senseVoice.folder, "SenseVoice/int8-2024-07-17", "existing downloads stay where they are")
     }
 
@@ -140,7 +142,7 @@ final class LocalASRTests: XCTestCase {
     // MARK: Letting the model go
 
     func testAHeldModelGoesWithTheLastRelease() throws {
-        let m = ASRModel(id: "test.release", title: "", repo: "", folder: "", files: [])
+        let m = ASRModel(id: "test.release", title: "", repo: "", mirror: "", folder: "", files: [])
         _ = try LocalRecognizers.get(m, recognizer: false) { NSObject() }
         LocalRecognizers.hold(m)
         LocalRecognizers.hold(m)

@@ -155,6 +155,7 @@ func T(key string, fallback string, args ...any) string {
 			s = key
 		}
 	}
+	s = Brand(s) // brand.go
 	for i := 0; i+1 < len(args); i += 2 {
 		name, _ := args[i].(string)
 		var val string

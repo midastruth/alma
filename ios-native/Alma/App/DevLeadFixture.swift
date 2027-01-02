@@ -12,11 +12,13 @@ import Foundation
 /// surface. ALMA_DEV_LEAD_ASK=question|approval|multi|screen|none: what that
 /// thread asks (question by default; none: it waits and doesn't say).
 /// ALMA_DEV_LEAD_OLD=1: an Alma that can't open a thread in the sheet.
+/// ALMA_DEV_LEAD_BACK=1: Hand off… also offers two linked chats.
 /// ALMA_DEV_LEAD_PULLS=1: threads at rest with pull requests, in every
 /// place their work can stand.
 enum DevLeadFixture {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var archived: Set<String> = ["alma:lead-c5"]
+    nonisolated(unsafe) private static var deleted: Set<String> = []
     nonisolated(unsafe) private static var goal = "Ship 0.4.1200: the iOS archive green on CI, the ledger tests in Go, release notes drafted."
     nonisolated(unsafe) private static var active = true
     nonisolated(unsafe) private static var revision = 1
@@ -34,6 +36,13 @@ enum DevLeadFixture {
     static var isOld: Bool { ProcessInfo.processInfo.environment["ALMA_DEV_LEAD_OLD"] == "1" }
     static var pulls: Bool { ProcessInfo.processInfo.environment["ALMA_DEV_LEAD_PULLS"] == "1" }
     static var opensNewLead: Bool { ProcessInfo.processInfo.environment["ALMA_DEV_LEAD_NEW"] == "1" }
+
+    static var hasBack: Bool { ProcessInfo.processInfo.environment["ALMA_DEV_LEAD_BACK"] == "1" }
+    static let back: JSONValue = [
+        ["ref": "herdr:p6", "agent": "claude", "kind": "herdr", "computer": .null, "title": "Fix the upload test", "at": 2, "open": ["pane": "p6"]],
+        ["ref": "herdr:a1b2c3d4e5f60718/p2", "agent": "codex", "kind": "herdr", "computer": studio,
+         "title": "Measure how long the first picture takes on a slow line", "at": 1, "open": ["pane": "p2", "computer": studio]],
+    ]
 
     /// A computer of the user's that isn't paired with this phone.
     static let studio: JSONValue = ["id": "a1b2c3d4e5f60718", "label": "Studio"]
@@ -56,6 +65,10 @@ enum DevLeadFixture {
                 revision += 1
                 let c = children().first { $0["ref"]?.string == child } ?? .null
                 return (200, c)
+            case ("POST", "/api/lead/delete"):
+                deleted.insert(input?["child"]?.string ?? "")
+                revision += 1
+                return (200, ["ok": true])
             case ("POST", "/api/lead/goal"):
                 goal = input?["goal"]?.string ?? goal
                 revision += 1
@@ -76,6 +89,7 @@ enum DevLeadFixture {
                 return (404, ["error": "Route not found"])
             case ("GET", "/api/lead/targets"):
                 return (200, [
+                    "back": hasBack ? back : [],
                     "agents": [["id": "alma", "label": "Alma", "installed": true], ["id": "claude", "label": "Claude Code", "installed": true],
                                ["id": "codex", "label": "Codex", "installed": true], ["id": "pi", "label": "pi", "installed": false],
                                ["id": "agy", "label": "Antigravity", "installed": true]],
@@ -84,6 +98,10 @@ enum DevLeadFixture {
                     "cwd": "/Users/me/alma", "projectId": .null, "defaultAgent": "claude",
                 ])
             case ("POST", "/api/lead/handoff"):
+                if let ref = input?["to"]?["ref"]?.string {
+                    guard let link = back.array?.first(where: { $0["ref"]?.string == ref }) else { return (404, ["error": "Not found"]) }
+                    return (200, ["target": link, "child": .null])
+                }
                 let agent = input?["to"]?["agent"]?.string ?? "alma"
                 let target: JSONValue = agent == "alma"
                     ? ["ref": "alma:c2", "agent": "alma", "kind": "alma", "computer": .null, "title": "Handed off", "at": now(0), "open": ["threadId": "c2"]]
@@ -182,7 +200,7 @@ enum DevLeadFixture {
                    computer: JSONValue = .null, reply: String?, open: JSONValue) -> JSONValue {
             ["ref": .string(ref), "n": .number(Double(n)), "agent": .string(agent), "kind": agent == "alma" ? "alma" : "herdr",
              "computer": computer, "title": .string(title), "origin": "spawn", "state": .string(state),
-             "lastReply": reply.map(JSONValue.string) ?? .null, "updatedAt": now(ago), "archived": .bool(archived.contains(ref)), "open": open]
+             "lastReply": reply.map(JSONValue.string) ?? .null, "updatedAt": now(ago), "archived": .bool(archived.contains(ref)), "deletable": true, "open": open]
         }
         var first = child(1, "herdr:p1", "claude", "Fix the iOS archive on CI", answered ? "working" : "needs_you", answered ? 1 : 120,
                           reply: "The archive step needs the App Store Connect key. Use the one in 1Password, or make a new one for CI?", open: ["pane": "p1"])
@@ -199,7 +217,7 @@ enum DevLeadFixture {
             child(4, "herdr:p4", "pi", "Profile the cold start", "starting", 8, reply: nil, open: ["pane": "p4"]),
             child(5, "alma:lead-c5", "alma", "Try the old relay route", "stopped", 7200,
                   reply: "The old route drops the socket after 60 s; not worth keeping.", open: ["threadId": "c5"]),
-        ]
+        ].filter { !deleted.contains($0["ref"]?.string ?? "") }
     }
 
     private static func links(ref: String, etag: String) -> JSONValue {

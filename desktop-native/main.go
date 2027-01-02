@@ -19,11 +19,13 @@ import (
 
 	"github.com/yetone/alma/desktop-native/internal/app"
 	"github.com/yetone/alma/desktop-native/internal/herdr"
+	"github.com/yetone/alma/desktop-native/internal/i18n"
 	"github.com/yetone/alma/desktop-native/internal/nupdate"
 	"github.com/yetone/alma/desktop-native/internal/sidecar"
 )
 
 func main() {
+	i18n.Name = "omalchemy"    // i18n/brand.go
 	app.LaunchMark("main")     // launch_trace.go: ALMA_LAUNCH_TRACE only
 	nupdate.KeepInheritedFDs() // nupdate/sl1_inherited_fds_linux.go: an AppImage runtime's keepalive pipe stays out of every child
 	if exe, err := os.Executable(); err == nil {
@@ -50,7 +52,11 @@ func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return // the first instance takes our arguments (OnSecondInstance)
 	}
-	app.Fa6Logs()            // fa6_logs.go: userData/logs/native.log, main-crash.log
+	app.Fa6Logs() // fa6_logs.go: userData/logs/native.log, main-crash.log
+	if app.JoinInstall() {
+		log.Print("updater: an update is being installed; Alma opens again when it is done")
+		return // in1_update_installing.go
+	}
 	app.LcInstall()          // lc_lifecycle.go: userData/lifecycle.log
 	app.Z1MigrateElectron()  // z1_electron_migrate.go
 	app.Fa6WindowsIdentity() // fa6_aumid_windows.go: com.yetone.alma, before any window
@@ -68,8 +74,9 @@ func main() {
 	mygo.App.WhenReady(func() {
 		app.N1ProbeWindowRadius()             // n1_wincorners.go: the system's corners on macOS 26+
 		app.N1LaunchCorners(launchSettings()) // n1_wincorners.go: or the large ones the user keeps
+		app.VbLaunchGlass(launchSettings())   // vb_window.go: macOS translucent glass preference
 		opts := mygo.WindowOptions{
-			Title:                "Alma",
+			Title:                i18n.Brand("Alma"),
 			Width:                1200,
 			Height:               800,
 			MinWidth:             500, // a third of the screen in Split View; the sidebar steps aside (sidebar_narrow.go)

@@ -88,9 +88,10 @@ struct BotAuthorHeader: View {
             Text(author.name)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(tint)
-            Text("@\(author.slug)")
+            Text(author.ran ?? "@\(author.slug)")
                 .font(.caption2)
                 .foregroundStyle(Theme.Text.tertiary)
+                .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
     }
@@ -333,13 +334,13 @@ struct BotRoomBannerView: View {
         )
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
-        .sheet(isPresented: $showMembers) {
+        .apartSheet(isPresented: $showMembers, size: .half) {
             RoomMembersSheet(room: room)
         }
-        .sheet(isPresented: $showNewGoal) {
+        .apartSheet(isPresented: $showNewGoal, size: .half) {
             RoomGoalEditorSheet(room: room)
         }
-        .sheet(isPresented: $showNewTask) {
+        .apartSheet(isPresented: $showNewTask, size: .short) {
             RoomTaskEditorSheet(room: room)
         }
     }
@@ -588,11 +589,32 @@ private struct RoomMembersSheet: View {
     @State private var role = "member"
     @State private var busy = false
     @State private var error: String?
+    @State private var creating = false
 
     private var memberIds: Set<String> { Set(room.members.map(\.botId)) }
     private var available: [BotProfile] { app.bots.bots.filter { $0.enabled && !memberIds.contains($0.id) } }
 
+    private func caption(_ m: BotRoomMember, roomModel: String?) -> String {
+        let key = BotRoomModels.key(
+            bot: app.bots.bots.first { $0.id == m.botId }?.model,
+            room: roomModel,
+            fallback: app.settings.defaultModel
+        )
+        return BotRoomModels.caption(
+            slug: m.slug,
+            role: room.mode == "group" ? nil : botRoleLabel(m.role),
+            model: BotRoomModels.runs(bot: m.name, key: key, in: app.models)
+        )
+    }
+
+    /// What a bot not in the room yet would run on here.
+    private func caption(_ b: BotProfile, roomModel: String?) -> String {
+        let key = BotRoomModels.key(bot: b.model, room: roomModel, fallback: app.settings.defaultModel)
+        return BotRoomModels.caption(slug: b.slug, role: nil, model: BotRoomModels.runs(bot: b.name, key: key, in: app.models))
+    }
+
     var body: some View {
+        let roomModel = app.threadModel(for: room.threadId).thread?.model
         NavigationStack {
             List {
                 if let error {
@@ -604,7 +626,7 @@ private struct RoomMembersSheet: View {
                             BotAvatarCircle(avatar: m.avatar, fallback: m.slug, colorHex: m.color, size: 28)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(m.name).font(.body)
-                                Text(room.mode == "group" ? "@\(m.slug)" : "@\(m.slug) · \(botRoleLabel(m.role))").font(.caption).foregroundStyle(.secondary)
+                                Text(caption(m, roomModel: roomModel)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer()
                             if room.members.count > 1 {
@@ -615,36 +637,41 @@ private struct RoomMembersSheet: View {
                         }
                     }
                 }
-                if !available.isEmpty {
-                    Section("Add Bot to Room") {
-                        // A group chat has no roles; only old lead rooms pick one.
-                        if room.mode != "group" {
-                            Picker("Role", selection: $role) {
-                                Text("Member").tag("member")
-                                Text("Lead").tag("lead")
-                                Text("Reviewer").tag("reviewer")
-                            }
-                            .pickerStyle(.segmented)
+                Section("Add Bot to Room") {
+                    // A group chat has no roles; only old lead rooms pick one.
+                    if room.mode != "group" {
+                        Picker("Role", selection: $role) {
+                            Text("Member").tag("member")
+                            Text("Lead").tag("lead")
+                            Text("Reviewer").tag("reviewer")
                         }
-                        ForEach(available) { b in
-                            Button {
-                                add(b.id)
-                            } label: {
-                                HStack(spacing: 10) {
-                                    BotAvatarCircle(avatar: b.avatar, fallback: b.slug, colorHex: b.color, size: 28)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(b.name).foregroundStyle(Theme.Text.primary)
-                                        Text("@\(b.slug)").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
-                                }
-                            }
-                            .disabled(busy)
-                        }
+                        .pickerStyle(.segmented)
                     }
+                    ForEach(available) { b in
+                        Button {
+                            add(b.id)
+                        } label: {
+                            HStack(spacing: 10) {
+                                BotAvatarCircle(avatar: b.avatar, fallback: b.slug, colorHex: b.color, size: 28)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(b.name).foregroundStyle(Theme.Text.primary)
+                                    Text(caption(b, roomModel: roomModel)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
+                            }
+                        }
+                        .disabled(busy)
+                    }
+                    // A bot that does not exist yet is made here and joins,
+                    // rather than on the Bots page first (X: @Tom75921632).
+                    Button("Create Bot") { creating = true }
+                        .foregroundStyle(Theme.accent)
+                        .disabled(busy)
+                        .accessibilityIdentifier("room-create-bot")
                 }
             }
+            .clearOnGlass()
             .navigationTitle("Room Members")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -652,6 +679,9 @@ private struct RoomMembersSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .sheet(isPresented: $creating) {
+            CreateBotSheet { add($0.id) }
+        }
     }
 
     private func add(_ botId: String) {
@@ -718,6 +748,7 @@ private struct RoomGoalEditorSheet: View {
                         .frame(minHeight: 90)
                 }
             }
+            .clearOnGlass()
             .navigationTitle(room.activeGoal == nil ? "Set Goal" : "Edit Goal")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -787,6 +818,7 @@ private struct RoomTaskEditorSheet: View {
                     }
                 }
             }
+            .clearOnGlass()
             .navigationTitle("Add Goal Task")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -931,10 +963,13 @@ struct BotsDirectoryView: View {
                                                 .foregroundStyle(.secondary)
                                         }
                                     }
-                                    Text(bot.description.isEmpty ? "@\(bot.slug)" : "@\(bot.slug) · \(bot.description)")
+                                    // The harness and model come before the
+                                    // description, which wraps.
+                                    Text(["@\(bot.slug)", app.botRuns(name: bot.name, model: bot.model, dmThreadId: bot.dmThreadId),
+                                          bot.description.isEmpty ? nil : bot.description].compactMap { $0 }.joined(separator: " · "))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                        .lineLimit(1)
+                                        .lineLimit(2)
                                 }
                             }
                         }
@@ -1233,7 +1268,7 @@ struct BotDetailView: View {
                 BotAvatarPickerView(avatar: $avatar, color: $color, seed: bot.slug)
             }
 
-            Section("Profile") {
+            Section {
                 TextField("Name", text: $name)
                 TextField("Description", text: $description, axis: .vertical).lineLimit(2...4)
                 TextField("Model override (optional)", text: $model)
@@ -1246,6 +1281,11 @@ struct BotDetailView: View {
                 }
                 Button("Save Profile") { saveProfile() }
                     .disabled(busy)
+            } header: {
+                Text("Profile")
+            } footer: {
+                // What the profile runs it on, as the model is typed.
+                if let runs = app.botRuns(name: name, model: model, dmThreadId: bot.dmThreadId) { Text(runs) }
             }
 
             Section("SOUL.md") {
@@ -1723,15 +1763,126 @@ private struct JoinGroupSheet: View {
 
 // MARK: - Create Bot & Create Room Sheets
 
+/// The computer's role files, to search and take one for a new bot. A GitHub
+/// link in the search brings the role files behind it to the computer.
+struct BotRolePicker: View {
+    @Binding var files: BotRoleFiles
+    let picked: BotRole?
+    var onPick: (BotRole) -> Void
+    @AppEnvironment private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+    /// What is under way for a link.
+    @State private var busy: Change?
+    @State private var failure: String?
+
+    private enum Change { case bringIn, remove }
+
+    var body: some View {
+        let link = files.repositories == nil ? nil : BotRole.repository(in: search)
+        let rows = link == nil ? BotRole.matching(search, in: files.roles) : []
+        List {
+            if let link { linkRows(link) }
+            ForEach(rows) { r in
+                Button {
+                    onPick(r)
+                    dismiss()
+                } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.file).foregroundStyle(Theme.Text.primary)
+                            if !r.summary.isEmpty {
+                                Text(r.summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        if r == picked {
+                            Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+                        }
+                    }
+                }
+                .accessibilityAddTraits(r == picked ? .isSelected : [])
+            }
+        }
+        .overlay {
+            if link == nil, rows.isEmpty {
+                if files.roles.isEmpty, search.isEmpty {
+                    Text("Paste a GitHub link to import role files")
+                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(32)
+                } else {
+                    ContentUnavailableView.search(text: search)
+                }
+            }
+        }
+        .searchable(
+            text: $search, placement: .navigationBarDrawer(displayMode: .always),
+            prompt: files.repositories == nil ? Text("Search") : Text("Search, or paste a GitHub link…")
+        )
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.never)
+        .onChange(of: search) { failure = nil }
+        .onSubmit(of: .search) {
+            if let link { change(.bringIn, link) }
+        }
+        .navigationTitle("Role file")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private func linkRows(_ link: String) -> some View {
+        let here = files.has(link)
+        Section {
+            linkRow(.bringIn, link, here ? "Update \(link)" : "Import \(link)", icon: here ? "arrow.clockwise" : "arrow.down.circle")
+            if here { linkRow(.remove, link, "Remove \(link)", icon: "trash") }
+        } footer: {
+            if let failure { Text(failure).foregroundStyle(Theme.Text.destructive) }
+        }
+    }
+
+    private func linkRow(_ what: Change, _ link: String, _ title: LocalizedStringKey, icon: String) -> some View {
+        Button {
+            change(what, link)
+        } label: {
+            HStack(spacing: 10) {
+                ZStack {
+                    if busy == what { ProgressView() } else { Image(systemName: icon).foregroundStyle(.secondary) }
+                }
+                .frame(width: 24)
+                Text(title).foregroundStyle(Theme.Text.primary).lineLimit(1).truncationMode(.middle)
+            }
+        }
+        .disabled(busy != nil)
+    }
+
+    private func change(_ what: Change, _ link: String) {
+        guard busy == nil, let api = app.api else { return }
+        let asked = search
+        busy = what
+        failure = nil
+        Task {
+            defer { busy = nil }
+            do {
+                files = try await what == .remove ? api.removeBotRoles(link) : api.importBotRoles(asked)
+                if search == asked { search = "" }
+            } catch {
+                if search == asked { failure = BotRoleFiles.reason(error) }
+            }
+        }
+    }
+}
+
 struct CreateBotSheet: View {
     @AppEnvironment private var app
     @Environment(\.dismiss) private var dismiss
+    /// Told of the new bot as the sheet closes: a room adds it as a member.
+    var onCreated: (BotProfile) -> Void = { _ in }
 
     @State private var name = ""
     @State private var slug = ""
     @State private var avatar = "f:orb:calm"
     @State private var color = BotAvatarColor.defaultHex
     @State private var description = ""
+    @State private var files = BotRoleFiles()
+    @State private var role: BotRole?
     @State private var busy = false
     @State private var error: String?
 
@@ -1745,6 +1896,13 @@ struct CreateBotSheet: View {
                     BotAvatarPickerView(avatar: $avatar, color: $color, seed: "new")
                 }
                 Section("Custom Bot") {
+                    if !files.roles.isEmpty || files.repositories != nil {
+                        NavigationLink {
+                            BotRolePicker(files: $files, picked: role) { pick($0) }
+                        } label: {
+                            LabeledContent("Role file", value: role?.name ?? "")
+                        }
+                    }
                     TextField("Name (e.g. Research Bot)", text: $name)
                     TextField("Handle / slug (optional)", text: $slug)
                         .textInputAutocapitalization(.never)
@@ -1780,6 +1938,26 @@ struct CreateBotSheet: View {
             }
         }
         .presentationDetents([.large])
+        .task {
+            guard let api = app.api, let found = try? await api.botRoles() else { return }
+            files = found
+        }
+        // The one picked may have gone with its repository.
+        .onChange(of: files) { if let r = role, !files.roles.contains(r) { role = nil } }
+    }
+
+    /// A role file gives the form its name and role; its text becomes the
+    /// bot's personality on the computer. Picked again, it is let go.
+    private func pick(_ r: BotRole) {
+        if role == r {
+            role = nil
+            if name == r.name { name = "" }
+            if description == r.summary { description = "" }
+        } else {
+            role = r
+            name = r.name
+            description = r.summary
+        }
     }
 
     private func createCustom() {
@@ -1790,6 +1968,7 @@ struct CreateBotSheet: View {
             "name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)),
             "description": .string(description.trimmingCharacters(in: .whitespacesAndNewlines)),
         ]
+        if let role { body["role"] = .string(role.file) }
         let s = slug.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.isEmpty { body["slug"] = .string(s) }
         let a = avatar.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1799,9 +1978,10 @@ struct CreateBotSheet: View {
         Task {
             defer { busy = false }
             do {
-                _ = try await api.createBot(.object(body))
+                let made = try await api.createBot(.object(body))
                 await app.bots.refresh(api)
                 dismiss()
+                onCreated(made)
             } catch {
                 self.error = error.localizedDescription
             }
@@ -1815,9 +1995,10 @@ struct CreateBotSheet: View {
         Task {
             defer { busy = false }
             do {
-                _ = try await api.createBotFromTemplate(templateId)
+                let made = try await api.createBotFromTemplate(templateId)
                 await app.bots.refresh(api)
                 dismiss()
+                onCreated(made)
             } catch {
                 self.error = error.localizedDescription
             }
