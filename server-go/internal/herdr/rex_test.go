@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -691,6 +692,44 @@ func TestRexAccountAndEnv(t *testing.T) {
 	}
 	if _, err := b.Call("agent.start", obj("pane_id", "rx:block:2", "kind", "claude", "account", "gone"), time.Second); err == nil {
 		t.Fatal("started on a login that is gone")
+	}
+}
+
+// Alma lists the logins to pick from where Rex is, with no Herdr Core.
+func TestRexTakesAccounts(t *testing.T) {
+	b := besideRex(t, newFakeRex(t), herdrWith(herdrGone))
+	rt := &Runtime{Accounts: accountsIn(t, t.TempDir()), rex: b}
+	s := &Service{Runtime: rt}
+	off := func() any {
+		t.Helper()
+		w := httptest.NewRecorder()
+		if err := s.accountsList(w, httptest.NewRequest("GET", "/api/herdr/accounts", nil), nil, false); err != nil {
+			t.Fatal(err)
+		}
+		return jobj(t, w.Body.String()).Val("off")
+	}
+	if got := off(); got != nil {
+		t.Fatalf("off with Rex there: %v", got)
+	}
+	b.presentIn = func(string) bool { return false }
+	if got := off(); got != true {
+		t.Fatalf("off with no Rex: %v", got)
+	}
+}
+
+// What the agent told Rex it waits for stays on its row; herdr's is read
+// off the transcript, as before.
+func TestRexBlockedKindStaysOnTheRow(t *testing.T) {
+	x := &PaneExtras{Asleep: NewHerdrSleep("", nil)}
+	for _, c := range []struct{ id, told, want string }{
+		{"rx:block:1", "ask", "ask"},
+		{"rx:block:1", "approve", "approve"},
+		{"w1:p1", "ask", "approve"},
+	} {
+		got := x.Extras(c.id, obj("pane_id", c.id, "agent", "claude", "agent_status", "blocked", "blocked_kind", c.told))
+		if got.Val("blocked_kind") != c.want {
+			t.Errorf("%s told %s: %v, want %s", c.id, c.told, got.Val("blocked_kind"), c.want)
+		}
 	}
 }
 

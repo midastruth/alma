@@ -1203,6 +1203,12 @@ func (r *Runtime) SetPanePermHint(paneID, mode string) {
 // panePermissionMode computes a pane's observed per-session permission tier
 // ("ask", "auto", or "bypass") for supported coding agent panes, returning ""
 // for other agents.
+// takesAccounts reports whether a multiplexer here can start an agent on a
+// further login: Herdr Core can, and Rex where it is; the herdr TUI cannot.
+func (r *Runtime) takesAccounts() bool {
+	return r.CoreSource != nil || r.rex != nil && r.rex.rexThere()
+}
+
 // paneAccount is the further login the agent in a pane is on: the one whose
 // folder holds its session, else the one its terminal was started on.
 func (r *Runtime) paneAccount(paneID string, p *jsonx.Object) (AgentAccount, bool) {
